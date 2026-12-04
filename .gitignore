@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Environment (NEVER commit real credentials)
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Additional deployment protection
+.env.*
+!.env.example
+*.backup.json
+*.zip
+*.bak
+*.dump
+*.sql.gz
+backups/
+supabase/.temp/
+supabase/.branches/
+.wrangler/
