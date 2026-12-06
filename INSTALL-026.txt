@@ -1,0 +1,6 @@
+Requires installed Update 025. Back up first and install between matches.
+1. Run migrations/026_run_out_runs.sql in Supabase SQL Editor.
+2. Copy src/components/admin/LiveScoring.tsx into the corresponding project path.
+3. npm run build, npm run dev; hard refresh.
+4. Test run-outs with 0,1,2,3 runs for either dismissed batter, including last ball of over; verify totals, batter runs, bowler conceded runs, wicket count, next-player dialog and undo.
+Completed runs are treated as runs off the bat on a legal delivery. Extras and crossing on the incomplete run are not separately captured; use Swap Strike if the actual ends differ. No historical rows are edited. SQL and full build not executed here.

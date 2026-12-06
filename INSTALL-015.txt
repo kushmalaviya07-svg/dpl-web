@@ -1,0 +1,8 @@
+DPL LEGACY X — UPDATE 015
+Apply only after migration 014. Back up source and database first.
+1. Extract this ZIP into C:\DPL-LIVE-FINAL, preserving directories and replacing the two auction files.
+2. In Supabase SQL Editor run migrations/015_legacy_records.sql in full. It adds nullable nonnegative integer fields and updates the existing admin RPC.
+3. Run npm test and npm run build, then npm run dev.
+4. Test existing player edit, new player registration (setup only), blank vs zero, public and projector, owner assignments and VFX preview. Do not perform real SOLD tests in production unless intended.
+5. Deploy only after verification: git add src/pages/auction/Auction.tsx src/pages/auction/auction.css; git commit -m "DPL Legacy X auction update"; git push origin main.
+No secrets or dependencies included. Unknown records show a dash; debut status is not inferred. Season 1 stats are auction-only. Existing latest-event VFX mechanism retained; rapid events may skip animations. TypeScript syntax transpilation passed; full build and live SQL execution not verified here.

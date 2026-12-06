@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Check, CircleDot, Ban } from "lucide-react";
+import { readableAccent } from "../teamContrast";
 import { useMotionSettings } from "../MotionSettings";
 
 export interface SelectablePlayer {
@@ -42,6 +43,7 @@ export const PlayerSelectDialog: React.FC<Props> = ({
   multi = false, maxSelect, excludeIds = [],
   confirmLabel = "Confirm", onConfirm, onClose,
 }) => {
+  const accent = readableAccent(accentColor);
   const [selected, setSelected] = useState<string[]>([]);
   const { reducedMotion } = useMotionSettings();
 
@@ -99,18 +101,18 @@ export const PlayerSelectDialog: React.FC<Props> = ({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="px-5 pt-5 pb-4 border-b border-white/10" style={{ background: `linear-gradient(135deg, ${accentColor}18, transparent)` }}>
+            <div className="px-5 pt-5 pb-4 border-b border-white/10" style={{ background: `linear-gradient(135deg, ${accent}18, transparent)` }}>
               <div className="flex items-start justify-between">
                 <div>
                   <h3 className="font-display text-lg font-bold text-white">{title}</h3>
-                  {subtitle && <p className="text-white/40 text-xs mt-0.5">{subtitle}</p>}
+                  {subtitle && <p className="text-white/75 text-xs mt-0.5">{subtitle}</p>}
                 </div>
                 <button onClick={onClose} className="p-1.5 rounded-lg bg-white/5 text-white/50 hover:text-white">
                   <X className="h-4 w-4" />
                 </button>
               </div>
               {multi && maxSelect && (
-                <div className="mt-2 text-xs" style={{ color: accentColor }}>
+                <div className="mt-2 text-xs" style={{ color: accent }}>
                   {selected.length}/{maxSelect} selected
                 </div>
               )}
@@ -119,7 +121,7 @@ export const PlayerSelectDialog: React.FC<Props> = ({
             {/* Player list */}
             <div className="overflow-y-auto px-3 py-2" style={{ maxHeight: "56vh" }}>
               {players.length === 0 ? (
-                <p className="text-white/30 text-sm text-center py-8">No eligible players.</p>
+                <p className="text-white/70 text-sm text-center py-8">No eligible players.</p>
               ) : (
                 players.map((p, idx) => {
                   const reason = reasonFor(p);
@@ -132,10 +134,10 @@ export const PlayerSelectDialog: React.FC<Props> = ({
                       disabled={disabled}
                       className={`w-full flex items-center gap-3 px-3 py-2.5 mb-1.5 rounded-xl border text-left transition-colors ${
                         isSelected ? "border-current" :
-                        disabled ? "opacity-35 cursor-not-allowed border-white/5 bg-white/[0.02]" :
+                        disabled ? "cursor-not-allowed border-white/5 bg-white/[0.02]" :
                         "border-white/10 bg-white/5 hover:bg-white/10"
                       }`}
-                      style={isSelected ? { borderColor: accentColor, background: accentColor + "22" } : undefined}
+                      style={isSelected ? { borderColor: accent, background: accent + "22" } : undefined}
                       initial={reducedMotion ? undefined : { opacity: 0, x: -12 }}
                       animate={reducedMotion ? undefined : { opacity: 1, x: 0 }}
                       transition={{ delay: reducedMotion ? 0 : idx * 0.03, duration: 0.2 }}
@@ -149,7 +151,7 @@ export const PlayerSelectDialog: React.FC<Props> = ({
                       )}
                       <div className="flex-1 min-w-0">
                         <div className="text-white text-sm font-medium truncate">{p.full_name}</div>
-                        <div className="text-white/40 text-xs capitalize">
+                        <div className="text-white/75 text-xs capitalize">
                           {p.role}
                           {/* bowling figures */}
                           {p.overs !== undefined && (
@@ -167,11 +169,11 @@ export const PlayerSelectDialog: React.FC<Props> = ({
                           <Ban className="h-3 w-3" /> {reason}
                         </span>
                       ) : isSelected ? (
-                        <span className="h-6 w-6 rounded-full flex items-center justify-center" style={{ background: accentColor }}>
-                          <Check className="h-4 w-4 text-black" />
+                        <span className="h-6 w-6 rounded-full flex items-center justify-center" style={{ background: accent }}>
+                          <Check className="h-4 w-4 text-[#09111c]" />
                         </span>
                       ) : (
-                        <CircleDot className="h-5 w-5 text-white/20" />
+                        <CircleDot className="h-5 w-5 text-white/60" />
                       )}
                     </motion.button>
                   );
@@ -184,8 +186,8 @@ export const PlayerSelectDialog: React.FC<Props> = ({
               <button
                 onClick={() => onConfirm(selected)}
                 disabled={!canConfirm}
-                className="w-full py-3.5 rounded-xl font-display font-bold text-black disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-[0.98]"
-                style={{ background: accentColor }}
+                className="w-full py-3.5 rounded-xl font-display font-bold text-black disabled:cursor-not-allowed transition-all active:scale-[0.98]"
+                style={{ background: canConfirm ? accent : "#303b4b", color: canConfirm ? "#09111c" : "#e2e8f0" }}
               >
                 {multi && maxSelect ? `${confirmLabel} (${selected.length}/${maxSelect})` : confirmLabel}
               </button>

@@ -21,7 +21,7 @@ export const MatchSchedule: React.FC = () => {
     return true;
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); const timer=setInterval(load,3000); return ()=>clearInterval(timer); }, []);
 
   const labels: Record<string,string> = {qualifier1:"Qualifier 1 · Rank 1 vs Rank 2", eliminator:"Eliminator · Rank 3 vs Rank 4", qualifier2:"Qualifier 2 · Q1 loser vs Eliminator winner", final:"Grand Final · Q1 winner vs Q2 winner"};
   const teamName = (id: string) => teams.find((t) => t.id === id)?.short_name || "?";
@@ -94,6 +94,7 @@ export const MatchSchedule: React.FC = () => {
                 </div>
               ) : <span>{labels[m.match_type] || "Teams not assigned"}{(m.match_teams || []).length === 1 && ` · Qualified: ${teamName(m.match_teams[0].team_id)}`}</span>}
             </div>
+            {m.status==='completed'&&m.result&&<p className="text-green-300 font-bold mb-3">{m.result}</p>}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input type="date" defaultValue={m.date || ""} disabled={false}
                 onChange={(e) => updateMatch(m.id, "date", e.target.value)}

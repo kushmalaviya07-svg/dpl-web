@@ -1,10 +1,11 @@
+import {Connection} from '../028/Connection';
 import React, { useState, useCallback } from "react";
-import { Undo2, Flag, RefreshCw, ArrowLeftRight, UserPlus2, Users2 } from "lucide-react";
+import { Undo2, Flag, RefreshCw, ArrowLeftRight } from "lucide-react";
 import { supabase } from "../../hooks/useSupabase";
 import { useMatchState } from "../../hooks/useMatchState";
 import { formatOvers, calculateCRR, calculateRRR } from "../../engine/scoringEngine";
 import { PlayerSelectDialog, SelectablePlayer } from "./PlayerSelectDialog";
-import { Playing9Dialog, SquadPlayer } from "./Playing9Dialog";
+import { teamAccent } from "../teamContrast";
 import { OpenersDialog } from "./OpenersDialog";
 
 interface LiveScoringProps {
@@ -15,8 +16,7 @@ type Dialog =
   | { kind: "next_batter" }
   | { kind: "next_bowler" }
   | { kind: "openers" }
-  | { kind: "substitution" }
-  | { kind: "playing9"; teamId: string }
+  | { kind: "run_out" }
   | null;
 
 // Admin live scoring — every player is selected manually, never auto-derived.
@@ -27,10 +27,13 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
   const [pending, setPending] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [creaseNames,setCreaseNames]=useState<Record<string,string>>({});
   const [eligible, setEligible] = useState<SelectablePlayer[]>([]);
-  const [squad, setSquad] = useState<SquadPlayer[]>([]);
+  const [fielders,setFielders]=useState<SelectablePlayer[]>([]);
+  const [dismissed,setDismissed]=useState("");
+  const [fielder,setFielder]=useState("");
+  const [runOutRuns,setRunOutRuns]=useState(0);
   const [openersBatters, setOpenersBatters] = useState<SelectablePlayer[]>([]);
-  const [subOutId, setSubOutId] = useState<string | null>(null);
   const [openersBowlers, setOpenersBowlers] = useState<SelectablePlayer[]>([]);
   const [teams, setTeams] = useState<{ id: string; short_name: string; full_name: string; accent_color: string; logo_url: string | null }[]>([]);
 
@@ -40,7 +43,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
 
   React.useEffect(() => { if(match?.tournament_id) supabase.from("tournaments").select("overs_per_innings").eq("id",match.tournament_id).single().then(({data})=>{if(data) setOversLimit(data.overs_per_innings);}); },[match?.tournament_id]);
   const battingTeam = teams.find((t) => t.id === innings?.batting_team_id);
-  const accent = battingTeam?.accent_color || "#FF6B35";
+  const accent = teamAccent(battingTeam?.short_name, battingTeam?.accent_color);
 
   // --- load teams + helpers -------------------------------------------------
   React.useEffect(() => {
@@ -59,17 +62,6 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
     setEligible((data as SelectablePlayer[]) || []);
   }, [innings?.id]);
 
-  const loadSquad = useCallback(async (teamId: string) => {
-    const { data } = await supabase
-      .from("team_players")
-      .select("is_substitute, player:players(id, full_name, initials, photo_url, role)")
-      .eq("team_id", teamId)
-      .order("position");
-    setSquad(
-      (data || []).map((r: any) => ({ ...r.player, player_id: r.player.id, is_substitute: r.is_substitute }))
-    );
-  }, []);
-
   // --- derived match state ---------------------------------------------------
   const overs = formatOvers(innings?.legal_balls ?? 0);
   const crr = calculateCRR(innings?.total_runs ?? 0, innings?.legal_balls ?? 0);
@@ -82,6 +74,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
   const nonStriker = innings?.non_striker_id;
   const bowler = innings?.current_bowler_id;
 
+  React.useEffect(()=>{const ids=[striker,nonStriker,bowler].filter(Boolean);if(!ids.length)return;let active=true;supabase.from('players').select('id,full_name').in('id',ids).then(({data})=>{if(active&&data)setCreaseNames(old=>({...old,...Object.fromEntries(data.map(p=>[p.id,p.full_name]))}));});return()=>{active=false};},[striker,nonStriker,bowler]);
   // SELECTION PENDING: scoring must wait for manual player selection
   const needsOpeners = !!match && match.status === "live" && (snapshot.innings.length === 0 || (snapshot.innings.length === 1 && !!innings?.completed_at));
   const needsNextBatter =
@@ -92,7 +85,20 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
   // "Select Next Bowler" prompt (never auto-selected). rpc_select_next_bowler
   // enforces no-consecutive-overs and the per-bowler limit server-side.
 
-  const selectionBlocked = needsOpeners || needsNextBatter || overJustCompleted || !innings || !!innings.completed_at;
+  const prompted=React.useRef('');
+  React.useEffect(()=>{
+    if(!innings||needsOpeners||innings.completed_at||match?.status!=='live'){prompted.current='';return;}
+    const kind=needsNextBatter?'next_batter':overJustCompleted?'next_bowler':null;
+    if(!kind){prompted.current='';return;}
+    const key=innings.id+':'+innings.legal_balls+':'+innings.wickets_fall+':'+kind;
+    if(prompted.current===key)return;
+    prompted.current=key;
+    let active=true;
+    const load=kind==='next_batter'?loadEligibleBatters:loadEligibleBowlers;
+    void load().then(()=>{if(active)setDialog({kind});});
+    return()=>{active=false};
+  },[needsNextBatter,overJustCompleted,needsOpeners,innings?.id,innings?.legal_balls,innings?.wickets_fall,innings?.completed_at,match?.status,loadEligibleBatters,loadEligibleBowlers]);
+  const selectionBlocked = match?.status!=="live" || needsOpeners || needsNextBatter || overJustCompleted || !innings || !!innings.completed_at;
 
   // --- actions ----------------------------------------------------------------
   const scoreEvent = async (eventType: string, runs: number, extra: Record<string, unknown> = {}) => {
@@ -226,32 +232,13 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
     }
   };
 
-  const confirmSubstitution = async (outId: string, inId: string) => {
-    if (!match || !innings) return;
-    setPending(true);
-    try {
-      const { error } = await supabase.rpc("rpc_substitute_player_v2", {
-        p_match_id: matchId,
-        p_team_id: innings.batting_team_id,
-        p_player_out: outId,
-        p_player_in: inId,
-      });
-      if (error) throw error;
-      setDialog(null);
-      setSubOutId(null);
-    } catch (err) {
-      setLastError("Substitution failed: " + (err as Error).message);
-    } finally {
-      setPending(false);
-    }
-  };
-
-  // Substitution flow: two-step dialog (out then in) — simplified to one squad dialog:
-  // admin taps outgoing (marked), then incoming reserve, then confirm.
-  const openSubstitution = async () => {
-    if (!innings) return;
-    await loadSquad(innings.batting_team_id);
-    setDialog({ kind: "substitution" });
+  const openRunOut=async()=>{
+    if(!innings||selectionBlocked||pending)return;
+    const {data:mt,error}=await supabase.from('match_teams').select('playing_9').eq('match_id',matchId).eq('team_id',innings.bowling_team_id).single();
+    if(error){setLastError(error.message);return;}
+    const {data,error:pe}=await supabase.from('players').select('id,full_name,initials,photo_url,role').in('id',mt.playing_9||[]);
+    if(pe){setLastError(pe.message);return;}
+    setFielders((data||[]).map(p=>({...p,player_id:p.id})));setDismissed(striker||'');setFielder('');setRunOutRuns(0);setDialog({kind:'run_out'});
   };
 
   if (!match) {
@@ -262,17 +249,18 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
     id ? eligible.find((p) => p.player_id === id)?.full_name : null;
 
   // for names at the crease, resolve from eligible list or squad cache
+  const batterFigures=(id:string)=>{const b=snapshot.batting.find(x=>x.innings_id===innings?.id&&x.player_id===id);return `${b?.runs??0} runs (${b?.balls??0} balls)`;};
+  const bowlerFigures=snapshot.bowling.find(x=>x.innings_id===innings?.id&&x.bowler_id===bowler);
   const creaseName = (id: string | null) => {
     if (!id) return null;
+    if(creaseNames[id]) return creaseNames[id];
     const fromEligible = eligible.find((p) => p.player_id === id);
     if (fromEligible) return fromEligible.full_name;
-    const fromSquad = squad.find((p) => p.player_id === id);
-    if (fromSquad) return fromSquad.full_name;
     return id ? "…" : null;
   };
 
   return (
-    <div className="max-w-lg mx-auto pb-24">
+    <div className="max-w-lg mx-auto pb-24"><div className="mb-3 flex justify-between items-center"><Connection/><span className="text-xs text-white/60">{snapshot.lastSynced?`Synced ${new Date(snapshot.lastSynced).toLocaleTimeString()}`:"Awaiting sync"}</span></div>
       {/* ============ SELECTION GATES (block scoring) ============ */}
       {needsOpeners && (
         <div className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-5 mb-4">
@@ -323,7 +311,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         </div>
       )}
 
-      {innings?.completed_at && snapshot.innings.length===2 && <div className="p-4 mb-4 border border-amber-400 rounded-xl text-amber-300">Match innings complete. {innings.total_runs >= innings.target ? "Chasing team wins" : innings.total_runs === innings.target-1 ? "Scores tied" : "Defending team wins"}. Result confirmation and standings require separate verification.</div>}
+      {innings?.completed_at && snapshot.innings.length===2 && <div className="p-4 mb-4 border border-lime-300 rounded-xl text-lime-300"><strong>{match.status==='completed'?match.result||'Match completed': 'Both innings complete'}</strong>{match.status==='completed'&&<a className="block underline mt-2" href="/admin/control">Review Player of the Match ↗</a>}{match.status==='live'&&<button className="w-full mt-3 py-3 rounded-xl bg-lime-300 text-black font-bold" disabled={pending} onClick={async()=>{if(pending)return;setPending(true);setLastError(null);try{const {error}=await supabase.rpc('rpc_finish_match',{p_match_id:matchId});if(error)throw error;}catch(e:any){setLastError(e.message||String(e));}finally{setPending(false);}}}>FINISH MATCH · PUBLISH RESULT</button>}</div>}
       {/* ============ SCOREBOARD ============ */}
       <div className="bg-graphite/80 border border-white/10 rounded-2xl p-4 mb-4">
         <div className="flex justify-between items-center mb-3">
@@ -333,7 +321,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
             </div>
             <div className="text-white/50 text-sm">{overs} overs · CRR {crr.toFixed(2)}</div>
           </div>
-          {target != null && (
+          {target != null && !innings?.completed_at && match.status==='live' && (
             <div className="text-right">
               <div className="text-white/40 text-xs">TARGET {target}</div>
               <div className="text-white/50 text-sm">Need {runsRequired} from {ballsRemaining}</div>
@@ -341,7 +329,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
             </div>
           )}
         </div>
-        {target != null && (
+        {target != null && !innings?.completed_at && match.status==='live' && (
           <div className="bg-ember/10 border border-ember/30 rounded-lg p-2 text-center font-display font-bold text-ember">
             NEED {runsRequired} RUNS FROM {ballsRemaining} BALLS
           </div>
@@ -352,15 +340,15 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
       <div className="bg-graphite/50 border border-white/10 rounded-xl p-3 mb-4 grid grid-cols-2 gap-2 text-sm">
         <div>
           <div className="text-white/40 text-xs">STRIKER</div>
-          <div className="text-white font-medium">{creaseName(striker) || "— select —"}</div>
+          <div className="text-white font-medium">{creaseName(striker) || "— select —"}</div>{striker&&<p className="text-white/60">{batterFigures(striker)}</p>}
         </div>
         <div>
           <div className="text-white/40 text-xs">NON-STRIKER</div>
-          <div className="text-white font-medium">{creaseName(nonStriker) || "— select —"}</div>
+          <div className="text-white font-medium">{creaseName(nonStriker) || "— select —"}</div>{nonStriker&&<p className="text-white/60">{batterFigures(nonStriker)}</p>}
         </div>
         <div className="col-span-2">
           <div className="text-white/40 text-xs">BOWLER</div>
-          <div className="text-white font-medium">{creaseName(bowler) || "— select —"}</div>
+          <div className="text-white font-medium">{creaseName(bowler) || "— select —"}</div>{bowler&&<p className="text-white/60">{formatOvers(bowlerFigures?.legal_balls??0)} overs · {bowlerFigures?.runs_conceded??0} runs · {bowlerFigures?.wickets??0} wickets</p>}
         </div>
       </div>
 
@@ -386,7 +374,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
       <div className="grid grid-cols-2 gap-2 mb-2">
         <button onClick={() => scoreEvent("wicket", 0, { p_dismissal_flag: true, p_dismissal_type: "simple_out" })} disabled={pending || selectionBlocked}
           className="py-5 rounded-xl bg-red-500/10 text-red-300 border border-red-500/30 font-semibold">SIMPLE OUT</button>
-        <button onClick={() => scoreEvent("wicket", 0, { p_dismissal_flag: true, p_dismissal_type: "run_out" })} disabled={pending || selectionBlocked}
+        <button onClick={()=>void openRunOut()} disabled={pending || selectionBlocked}
           className="py-5 rounded-xl bg-orange-500/10 text-orange-300 border border-orange-500/30 font-semibold">RUN OUT</button>
       </div>
       <div className="grid grid-cols-4 gap-2 mb-4">
@@ -411,28 +399,6 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
           <ArrowLeftRight className="h-4 w-4" /> SWAP STRIKE
         </button>
       </div>
-      <button onClick={openSubstitution} disabled={pending || !innings}
-        className="w-full py-3 mb-4 rounded-xl bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 font-semibold flex items-center justify-center gap-2 disabled:opacity-40">
-        <UserPlus2 className="h-4 w-4" /> SUBSTITUTION (1 per team)
-      </button>
-
-      {/* ============ PLAYING 9 (pre-match, manual) ============ */}
-      <div className="bg-white/5 border border-white/10 rounded-xl p-3 mb-4">
-        <div className="text-white/40 text-xs mb-2 flex items-center gap-1.5">
-          <Users2 className="h-3.5 w-3.5" /> PLAYING 9 SELECTION (manual)
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {teams.map((t) => (
-            <button key={t.id}
-              onClick={async () => { await loadSquad(t.id); setDialog({ kind: "playing9", teamId: t.id }); }}
-              className="py-2.5 rounded-lg bg-white/5 border text-sm font-semibold transition-colors hover:bg-white/10"
-              style={{ borderColor: t.accent_color + "55", color: t.accent_color }}>
-              {t.short_name}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* ============ UNDO / CONTROL ============ */}
       <div className="grid grid-cols-2 gap-2">
         <button onClick={undoLast} disabled={pending}
@@ -482,7 +448,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         title="Select Next Bowler"
         subtitle="Same bowler cannot bowl consecutive overs"
         players={eligible}
-        accentColor={teams.find((t) => t.id === innings?.bowling_team_id)?.accent_color || "#4DABF7"}
+        accentColor={teamAccent(teams.find((t) => t.id === innings?.bowling_team_id)?.short_name, teams.find((t) => t.id === innings?.bowling_team_id)?.accent_color)}
         onConfirm={confirmNextBowler}
         onClose={() => setDialog(null)}
       />
@@ -493,53 +459,12 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         batters={openersBatters}
         bowlers={openersBowlers}
         battingAccent={accent}
-        bowlingAccent={teams.find((t) => t.id === innings?.bowling_team_id)?.accent_color || "#4DABF7"}
+        bowlingAccent={teamAccent(teams.find((t) => t.id === innings?.bowling_team_id)?.short_name, teams.find((t) => t.id === innings?.bowling_team_id)?.accent_color)}
         onConfirm={(striker, nonStriker, bowler) => confirmOpeners([striker, nonStriker, bowler])}
         onClose={() => setDialog(null)}
       />
 
-      {/* Substitution step 1: outgoing player (from playing 9, excluding dismissed) */}
-      <PlayerSelectDialog
-        open={dialog?.kind === "substitution" && subOutId === null}
-        title="Substitute — OUT"
-        subtitle="Select the player leaving the field"
-        players={squad.filter((p) => !p.is_substitute).map((p) => ({ ...p, is_out: false }))}
-        accentColor={accent}
-        onConfirm={(ids) => { if (ids[0]) setSubOutId(ids[0]); }}
-        onClose={() => { setDialog(null); setSubOutId(null); }}
-      />
-
-      {/* Substitution step 2: incoming reserve (single candidate, confirm directly) */}
-      <PlayerSelectDialog
-        open={dialog?.kind === "substitution" && subOutId !== null}
-        title="Substitute — IN"
-        subtitle="Confirm the reserve entering the field"
-        players={squad.filter((p) => p.is_substitute)}
-        accentColor={accent}
-        onConfirm={(ids) => { if (subOutId && ids[0]) confirmSubstitution(subOutId, ids[0]); }}
-        onClose={() => { setDialog(null); setSubOutId(null); }}
-      />
-
-      {/* Playing 9 */}
-      <Playing9Dialog
-        open={dialog?.kind === "playing9"}
-        teamName={teams.find((t) => t.id === (dialog as any)?.teamId)?.short_name || ""}
-        accentColor={teams.find((t) => t.id === (dialog as any)?.teamId)?.accent_color || "#FF6B35"}
-        squad={squad}
-        onSave={async (playing, reserve) => {
-          const teamId = (dialog as any).teamId;
-          try {
-            const { error } = await supabase.rpc("rpc_set_playing9", {
-              p_match_id: matchId, p_team_id: teamId, p_playing: playing, p_reserve: reserve,
-            });
-            if (error) throw error;
-            setDialog(null);
-          } catch (err) {
-            setLastError("Playing 9 save failed: " + (err as Error).message);
-          }
-        }}
-        onClose={() => setDialog(null)}
-      />
+      {dialog?.kind==='run_out'&&<div className="fixed inset-0 z-[95] bg-black/80 flex items-center justify-center p-4"><div role="dialog" aria-modal="true" className="w-full max-w-md rounded-xl bg-[#18202d] p-5 space-y-4"><h2 className="text-xl font-bold text-white">Run out</h2><label className="block text-white">Dismissed batter<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={dismissed} onChange={e=>setDismissed(e.target.value)}>{[striker,nonStriker].filter(Boolean).map(id=><option key={id} value={id}>{creaseNames[id]||id} {id===striker?'(striker)':'(non-striker)'}</option>)}</select></label><label className="block text-white">Run out by<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={fielder} onChange={e=>setFielder(e.target.value)}><option value="">Choose fielder</option>{fielders.map(p=><option key={p.player_id} value={p.player_id}>{p.full_name}</option>)}</select></label><fieldset disabled={pending}><legend className="text-white mb-2">Completed runs before run out</legend><div className="grid grid-cols-4 gap-2">{[0,1,2,3].map(n=><button type="button" key={n} aria-pressed={runOutRuns===n} onClick={()=>setRunOutRuns(n)} className={`p-3 rounded border font-bold ${runOutRuns===n?'bg-orange-600 border-orange-300 text-white':'bg-white/10 border-white/20 text-white'}`}>{n}</button>)}</div></fieldset><p className="text-white/60 text-sm">{runOutRuns} completed runs + 1 wicket. Runs credited to the original striker.</p><div className="flex gap-3"><button className="bg-white/10 p-3 rounded" onClick={()=>setDialog(null)}>Cancel</button><button disabled={!fielder||!dismissed||pending||selectionBlocked} className="bg-orange-600 p-3 rounded disabled:opacity-40" onClick={()=>{setDialog(null);void scoreEvent('wicket',runOutRuns,{p_dismissal_type:'run_out',p_fielder_involved:fielder,p_runs_scored:{dismissed_player_id:dismissed}})}}>Confirm run out</button></div></div></div>}
     </div>
   );
 };

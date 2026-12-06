@@ -6,9 +6,13 @@ export type VFXEvent =
   | "FOUR" | "SIX" | "WICKET" | "RUN_OUT" | "WIDE" | "NO_BALL"
   | "GULLY_CHANCE_1" | "GULLY_CHANCE_2" | "GULLY_CHANCE_3_OUT"
   | "OVER_COMPLETE" | "INNINGS_BREAK" | "FIFTY" | "HUNDRED"
-  | "MATCH_WON" | "FINAL_CHAMPION" | "TOSS" | "TEAM_VS_TEAM" | "VICTORY";
+  | "SIX_MACHINE" | "HAT_TRICK" | "MAIDEN" | "FINAL_BALL" | "MATCH_WON" | "FINAL_CHAMPION" | "TOSS" | "TEAM_VS_TEAM" | "VICTORY";
 
 const eventConfig: Record<VFXEvent, { duration: number; label: string; accent: string }> = {
+  SIX_MACHINE: {duration:1900,label:"SIX MACHINE!",accent:"#ff9e55"},
+  HAT_TRICK: {duration:2200,label:"HAT-TRICK!",accent:"#ff536a"},
+  MAIDEN: {duration:1700,label:"MAIDEN OVER!",accent:"#7dd3fc"},
+  FINAL_BALL: {duration:1500,label:"FINAL BALL THRILLER",accent:"#facc15"},
   FOUR: { duration: 1200, label: "FOUR!", accent: "#FFC53D" },
   SIX: { duration: 1600, label: "SIX!", accent: "#FF6B35" },
   WICKET: { duration: 1600, label: "WICKET!", accent: "#FF4444" },

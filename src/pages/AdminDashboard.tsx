@@ -1,3 +1,4 @@
+import { Connection } from '../components/028/Connection';
 import React, { useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import { supabase } from "../hooks/useSupabase";
@@ -35,25 +36,31 @@ export const AdminDashboard: React.FC = () => {
   const [active, setActive] = useState<NavKey>("dashboard");
   const [matches, setMatches] = useState<any[]>([]);
   const [teams, setTeams] = useState<any[]>([]);
-  const [playerCount, setPlayerCount] = useState(0);
+  const [playerCount, setPlayerCount] = useState<number | null>(null);
+  const [registeredCount, setRegisteredCount] = useState<number | null>(null);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [tossForm, setTossForm] = useState<{ [matchId: string]: { winner: string; decision: string } }>({});
   const [busy, setBusy] = useState(false);
 
   const loadAll = React.useCallback(async () => {
-    const [{ data: m }, { data: t }, { count: tpCount }] = await Promise.all([
+    const [{ data: m }, { data: t }, { count: assignedCount, error: assignedError }, { count: totalCount, error: totalError }] = await Promise.all([
       supabase.from("matches").select("*, match_teams(team_id)").order("match_number"),
       supabase.from("teams").select("id, short_name, full_name, accent_color, logo_url"),
-      supabase.from("team_players").select("id", { count: "exact", head: true }),
+      supabase.from("auction_candidates").select("id", { count: "exact", head: true }).in("kind", ["owner", "retained", "sold"]).not("team_id", "is", null),
+      supabase.from("auction_candidates").select("id", { count: "exact", head: true }),
     ]);
     setMatches(m || []);
     setTeams(t || []);
-    setPlayerCount(tpCount ?? 0);
+    setPlayerCount(assignedError ? null : assignedCount);
+    setRegisteredCount(totalError ? null : totalCount);
   }, []);
 
   React.useEffect(() => {
     if (!user) return;
-    loadAll();
+    void loadAll();
+    if (active !== "dashboard") return;
+    const timer = setInterval(loadAll, 3000);
+    return () => clearInterval(timer);
   }, [user, active, loadAll]);
 
   // ---- Toss + start match (real functionality for pre-match setup) ----
@@ -62,44 +69,33 @@ export const AdminDashboard: React.FC = () => {
     if (!form?.winner || !form.decision) return;
     setBusy(true);
     try {
-      // Fetch playing 9 for both teams from team_players (9 playing = first 9 by position,
-      // 10th slot = reserve). Requires 10 registered players per team.
-      const { data: mts } = await supabase.from("match_teams").select("team_id").eq("match_id", matchId).order("team_id");
-      if (!mts || mts.length !== 2) throw new Error("Match teams not found");
-      const teamIds = mts.map((m) => m.team_id);
-
-      const payload: any = {};
-      for (const tid of teamIds) {
-        const { data: tps } = await supabase
-          .from("team_players")
-          .select("player_id, position, player:players(full_name)")
-          .eq("team_id", tid)
-          .order("position");
-        if (!tps || tps.length !== 10) {
-          throw new Error(
-            `${teams.find((t) => t.id === tid)?.short_name || "A team"} needs exactly 10 registered players (9 playing + 1 reserve) before starting.`
-          );
+      const {data: mts,error: mtError}=await supabase.from('match_teams').select('team_id').eq('match_id',matchId).order('team_id');
+      if(mtError || !mts || mts.length!==2) throw new Error(mtError?.message || 'Match teams not found');
+      const {data: candidates,error: poolError}=await supabase.from('auction_candidates').select('id,name,kind,team_id,player_id').order('name');
+      if(poolError) throw poolError;
+      const pool=(candidates||[]).filter(c=>c.kind==='candidate'&&!c.team_id);
+      const replacements: {out_id:string,in_id:string}[]=[];
+      for(const {team_id:tid} of mts){
+        const squad=(candidates||[]).filter(c=>c.team_id===tid&&['owner','retained','sold'].includes(c.kind));
+        if(squad.length!==10) throw new Error('Each team must have 10 auction-assigned players');
+        const teamName=teams.find(t=>t.id===tid)?.short_name||tid;
+        const used=new Set<string>();
+        while(window.confirm(`Emergency replacement for ${teamName}? Select OK to replace an unavailable player, Cancel to confirm lineup.`)){
+          const remaining=squad.filter(c=>!used.has(c.id));
+          const available=pool.filter(c=>!replacements.some(r=>r.in_id===c.id));
+          if(!remaining.length||!available.length){alert('No more eligible replacements');break;}
+          const pick=window.prompt('Unavailable player (enter number):\n'+remaining.map((c,i)=>`${i+1}. ${c.name}`).join('\n'));
+          if(pick===null) return;
+          const outgoing=remaining[Number(pick)-1];if(!outgoing) throw new Error('Invalid player selection');
+          const choice=window.prompt('Emergency replacement pool (enter number):\n'+available.map((c,i)=>`${i+1}. ${c.name}`).join('\n'));
+          if(choice===null) return;
+          const incoming=available[Number(choice)-1];if(!incoming) throw new Error('Invalid replacement selection');
+          replacements.push({out_id:outgoing.id,in_id:incoming.id});used.add(outgoing.id);
         }
-        const names=tps.map((p:any,i:number)=>`${i+1}. ${p.player?.full_name || p.player_id}`).join("\n");
-        const choice=window.prompt(`Select the reserve for ${teams.find(t=>t.id===tid)?.short_name}: enter 1–10.\n${names}`);
-        if(choice===null) return;
-        const idx=Number(choice)-1;
-        if(!Number.isInteger(idx)||idx<0||idx>=10) throw new Error("Invalid reserve selection");
-        const playing=tps.filter((_,i)=>i!==idx);
-        if(!window.confirm(`Confirm Playing 9:\n${playing.map((p:any)=>p.player?.full_name||p.player_id).join("\n")}\nReserve: ${(tps[idx] as any).player?.full_name}`)) return;
-        payload[tid]={playing:playing.map(p=>p.player_id),reserve:tps[idx].player_id};
+        const names=squad.map(c=>{const r=replacements.find(x=>x.out_id===c.id);return r?pool.find(x=>x.id===r.in_id)?.name+' (replacement for '+c.name+')':c.name});
+        if(!window.confirm(`Confirm Playing 10 — ${teamName}:\n${names.join('\n')}`)) return;
       }
-
-      if(!teamIds.includes(form.winner)) throw new Error("Toss winner must be a match team");
-      const { error } = await supabase.rpc("rpc_start_match", {
-        p_match_id: matchId,
-        p_playing_a: payload[teamIds[0]].playing,
-        p_sub_a: payload[teamIds[0]].reserve,
-        p_playing_b: payload[teamIds[1]].playing,
-        p_sub_b: payload[teamIds[1]].reserve,
-        p_toss_winner: form.winner,
-        p_toss_decision: form.decision,
-      });
+      const {error}=await supabase.rpc('rpc_start_match_10',{p_match_id:matchId,p_toss_winner:form.winner,p_toss_decision:form.decision,p_replacements:replacements});
       if (error) throw error;
 
       await loadAll();
@@ -133,7 +129,7 @@ export const AdminDashboard: React.FC = () => {
     <div className="min-h-screen bg-graphite text-white elite-admin">
       <header className="border-b border-white/10 px-4 py-3 flex items-center justify-between">
         <div className="font-display font-bold">DPL LIVE / CONTROL ROOM</div><a href="/admin/auction" className="px-3 py-2 bg-ember rounded">Auction Studio</a>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3"><Connection/><a href="/admin/control" className="text-sm text-lime-300">Control tools</a>
           <span className="text-white/40 text-sm hidden md:inline">{user.email}</span>
           <button onClick={() => signOut()} className="px-3 py-1.5 bg-white/5 rounded-lg text-sm flex items-center gap-1.5 hover:bg-white/10">
             <LogOut className="h-4 w-4" /> Sign Out
@@ -169,10 +165,11 @@ export const AdminDashboard: React.FC = () => {
           {active === "dashboard" && (
             <div>
               <h1 className="font-display text-2xl font-bold mb-4">Tournament Overview</h1>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
                 {[
                   { label: "Teams", value: teams.length, fixed: true },
-                  { label: "Players Registered", value: `${playerCount}/40` },
+                  { label: "Players Registered", value: registeredCount ?? "—" },
+                  { label: "Assigned to Teams", value: playerCount === null ? "—" : `${playerCount}/40` },
                   { label: "Live Now", value: liveMatches.length },
                   { label: "Completed", value: matches.filter((m) => m.status === "completed").length },
                 ].map((s) => (
@@ -183,10 +180,10 @@ export const AdminDashboard: React.FC = () => {
                 ))}
               </div>
 
-              {playerCount < 40 && (
+              {playerCount !== null && playerCount < 40 && (
                 <div className="mt-4 bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4 text-sm text-yellow-300">
-                  {40 - playerCount} players still to register before tournament activation.
-                  <button onClick={() => setActive("players")} className="ml-2 underline font-semibold">Register now →</button>
+                  {40 - playerCount} team slots remaining to fill through the auction.
+                  <button onClick={() => setActive("players")} className="ml-2 underline font-semibold">View players →</button>
                 </div>
               )}
 
@@ -260,7 +257,7 @@ export const AdminDashboard: React.FC = () => {
                           </button>
                         </div>
                         <p className="text-white/30 text-xs">
-                          Requires 10 registered players per team (manually confirm Playing 9 and reserve).
+                          Requires 10 auction-assigned players per team. Optional emergency replacements before match.
                         </p>
                       </div>
                     );
@@ -327,7 +324,7 @@ const PointsTableAdmin: React.FC = () => {
   React.useEffect(() => {
     supabase
       .from("points_table")
-      .select("*, team:teams(short_name, accent_color)")
+      .select("*, team:teams(short_name, accent_color, logo_url)")
       .order("points", { ascending: false })
       .order("nrr", { ascending: false })
       .then(({ data }) => setRows(data || []));
@@ -346,7 +343,7 @@ const PointsTableAdmin: React.FC = () => {
         {rows.map((r, i) => (
           <tr key={r.team_id} className="border-b border-white/5">
             <td className="px-3 py-2.5 text-ember font-bold">{i + 1}</td>
-            <td className="px-3 py-2.5 font-medium" style={{ color: r.team?.accent_color }}>{r.team?.short_name}</td>
+            <td className="px-3 py-2.5"><span className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-1 font-bold text-white"><img src={r.team?.logo_url} alt="" className="w-7 h-7 object-contain"/>{r.team?.short_name}</span></td>
             <td className="px-3 py-2.5">{r.matches_played}</td>
             <td className="px-3 py-2.5 text-green-400">{r.won}</td>
             <td className="px-3 py-2.5 text-red-400">{r.lost}</td>
@@ -377,7 +374,7 @@ const SettingsPanel: React.FC = () => {
         <div className="flex justify-between"><span className="text-white/40">Dates</span>
           <span className="text-white">{t.start_date} → {t.end_date}</span></div>
         <div className="flex justify-between"><span className="text-white/40">Overs per innings</span><span className="text-white">{t.overs_per_innings}</span></div>
-        <div className="flex justify-between"><span className="text-white/40">All-out wickets</span><span className="text-ember font-bold">{t.all_out_wickets} (9 playing players)</span></div>
+        <div className="flex justify-between"><span className="text-white/40">All-out wickets</span><span className="text-ember font-bold">{t.all_out_wickets} (10 playing players)</span></div>
         <div className="flex justify-between"><span className="text-white/40">Gully chances</span><span className="text-white">3 per batter (3rd = out)</span></div>
         <div className="flex justify-between"><span className="text-white/40">Free hit</span><span className="text-white">None anywhere</span></div>
         <div className="flex justify-between"><span className="text-white/40">Points</span>

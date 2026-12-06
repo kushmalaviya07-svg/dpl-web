@@ -1,0 +1,32 @@
+DPL UPDATE 028 — SMART STATS, FAN FEATURES & TOURNAMENT CONTROL
+Patch for DPL-LIVE-FINAL(2).zip (Update 027 source). No QR code or automatic sold-card generation/sending.
+
+IMPORTANT: This is a new candidate release, not a verified live deployment. Test it on a separate Supabase project or with a rehearsed backup before using in the official tournament. Keep the working 027 site and database backup available. The migration creates two RLS-protected tables, RPCs and triggers. It does not reset or import player data, change Playing 10, change your schedule, or modify existing auction/scoring RPCs. Never paste service keys into the site.
+
+INSTALL
+1. Keep a copy of the working project (027) and an independent database backup. Close live scoring / auction tabs; install between matches while auction is in setup.
+2. Run migrations/028_insights.sql in Supabase SQL Editor. If the RLS prompt appears, use Run and enable RLS. Stop on error. The migration is wrapped in a transaction.
+3. Run verification/028_VERIFY_READ_ONLY.sql. Expected if still at the restored state: 39 registered, 4 owners, 4 retained, 31 candidates, 0 sold, 0 bids, 0 recorded events, no live or completed matches, setup status, 8 Dec 2026 21:00 IST, 9 all-out wickets, 0 unmatched memberships, and RLS true on both new tables. If you have legitimately added players, compare to your actual pre-install counts instead.
+4. Extract/copy the src folder from this ZIP into C:\DPL-LIVE-FINAL, replace only matching files. The ZIP is a patch, not a whole application. Copy the new migration/verification/backup folders for record keeping.
+5. In PowerShell, cd C:\DPL-LIVE-FINAL; npm run build; npm test; npm run dev. Hard refresh Ctrl+Shift+R. Only deploy after your local tests pass. Existing Update 025/026 migrations do not need to be rerun for this update.
+
+WHERE TO FIND FEATURES
+- /live/<match id>: partnership, both innings fall of wickets, cumulative worm graph, live chase estimate, audience match winner vote, audience Player of Match vote after completion, achievement visuals and optional sound. The estimate is heuristic, not a calibrated prediction. No win estimate in first innings without a chase target.
+- /overlay/obs?match=<match id>: achievement visuals; OBS has no new audio control. Public match page has opt-in synthesized achievement sounds.
+- /player/<scoring player id> or /player/auction-<auction candidate id>: individual Season 1/2 records, team, auction price, batting/bowling stats, run-outs and match history. Links from live score, team squad, leaders and sold history.
+- /auction/history: current sold-player history, ordered by last matching active bid (not a separate timestamped sale audit). Link in auction and public menu.
+- /teams: expand team with 10 assigned auction players; Download squad poster creates PNG in browser. Missing or CORS-blocked photos become placeholders; no external sending.
+- /leaders: top 5 tournament MVP leaderboard and fan favourite vote. Scoring formula: 1 point per run + 25 per credited bowling wicket, completed matches only. Auto Player of Match uses the same formula for that match; ties broken deterministically by player ID; admin can override from completed-match participants. No award if all scores are zero.
+- /points: Top 2 qualification scenarios based on points and remaining fixtures. All four teams enter playoffs in the existing tournament format. NRR is not simulated; equal-points outcomes are shown as possible rather than guaranteed. Requires six league fixtures and four standings.
+- /admin/control: admin-only award override and private correction/auction bid-undo logs (from installation onward, not historical reconstruction). Backup instructions included. Header also shows database reachability; live scoring shows last sync. A warning is not an offline scoring queue or guaranteed delivery confirmation.
+- Fan voting: one vote per locally stored random browser token per poll. Votes stored in protected DB table, exposed only as aggregate counts through RPC. Not one verified vote per person; clearing storage or using other devices can allow extra votes. Do not use for official decisions/prizes. No phone or account needed. Winner poll closes at match completion (or both innings complete); other polls remain open. For stronger abuse protection, add authenticated voter verification/rate limits before a high-traffic event.
+
+BACKUP / RESTORE (manual SQL Editor, intentionally no destructive web button)
+New folder backup028 contains 01_CREATE_RESTORE_POINT.sql, 02_REHEARSE_RESTORE.sql, 03_RESTORE_AFTER_TEST.sql. They use a NEW private schema dpl_final_backup_028 and cover the previous 23 tables plus dpl028_votes and dpl028_corrections (25 total). Your old dpl_test_backup snapshot is preserved. The create file refuses overwrite and requires pre-auction setup and no started matches or unmatched memberships. Save the new clean point after real registrations are complete but before any trial or real auction. Run rehearsal, confirm all 25 tables verified. Restore only if you deliberately want to discard all post-snapshot data, including registrations, votes and logs. Never restore after real event activity unless explicitly intended. Stop all clients first. This is a data snapshot, not full disaster recovery: storage objects, auth users, sequence counters, schema/functions not restored. Keep external backup. Old 022 restore will NOT reset the two new tables; use new 028 backup scripts after installation. No need to rerun 025 or 026 after restoring a correctly captured 028 data snapshot; functions are not rolled back by these data-only scripts.
+
+TEST RESULTS
+- TypeScript --noEmit passed on latest uploaded source with patch applied.
+- 6 focused Node smoke assertions passed for cumulative runs (wide, strike swap, run-out runs) and achievement detection (three sixes, 50, 100, hat-trick, run-out).
+- Full Vite build attempted but Linux environment lacks the native rolldown binding (uploaded Windows dependencies). npm test/Vite build, browser rendering, and live SQL execution must be verified locally. No live Supabase changes made.
+
+BEFORE OFFICIAL AUCTION: prioritize stability. Verify auction registration, photos, assigned owners/retained players, date, scoring and original rules; then create the clean 028 backup. Do not begin a new trial on your real database without a verified restorable snapshot. If the update fails, keep 027 frontend in service; do not run a reset to fix a frontend error.

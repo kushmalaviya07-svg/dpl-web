@@ -1,0 +1,3 @@
+DPL 027 - Readable team colors
+Apply after updates 025 and 026. Copy src into C:\DPL-LIVE-FINAL and replace matching files. Run npm run build, then npm run dev and hard refresh. No SQL needed. This changes display accents in scoring player selectors, opening selectors and team editor labels only; previous points-table styling is retained. Database team colors remain unchanged.
+TypeScript --noEmit passed against uploaded project plus 025/026 patches. Browser testing remains required.

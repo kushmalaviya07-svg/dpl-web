@@ -1,9 +1,9 @@
 // Pure deterministic scoring engine
-// DPL Season 2: 9 playing players + 1 reserve per team, 8-wicket all-out
+// DPL Season 2: 10 playing players per team, 9-wicket all-out
 // All calculations from legal balls, not decimal overs
 
-export const ALL_OUT_WICKETS = 8;
-export const MAX_PLAYING_9 = 9;
+export const ALL_OUT_WICKETS = 9;
+export const MAX_PLAYING_9 = 10;
 export const MAX_PLAYERS_PER_TEAM = 10;
 export const MAX_TOTAL_PLAYERS = 40;
 export const MAX_GULLY_CHANCES = 3;
@@ -31,7 +31,7 @@ export function calculateRRR(runsRequired: number, ballsRemaining: number): numb
   return runsRequired / oversRemaining;
 }
 
-// Determine if inning should end (8 wickets all out or overs exhausted)
+// Determine if inning should end (9 wickets all out or overs exhausted)
 export function shouldInningsEnd(innings: any): boolean {
   return innings.totalWickets >= ALL_OUT_WICKETS || (innings.legalBalls >= innings.maxOvers * 6);
 }
@@ -90,7 +90,7 @@ export function applyBall(
     totalWickets += 1;
   }
 
-  const overComplete = (event.ball % 6 === 0) && !event.isWide && !event.isNoBall && !event.isWicket;
+  const overComplete = (event.ball % 6 === 0) && !event.isWide && !event.isNoBall;
 
   const allOut = totalWickets >= ALL_OUT_WICKETS;
 
@@ -107,7 +107,7 @@ export function applyBall(
   };
 }
 
-// Validate playing 9 selection: exactly 9 players
+// Validate playing 9 selection: exactly 10 players
 export function validatePlayingNines(count: number): boolean {
   return count === MAX_PLAYING_9;
 }

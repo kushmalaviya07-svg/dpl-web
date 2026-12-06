@@ -1,3 +1,4 @@
+import { AuctionHistory028, Profile028, Control028 } from "./pages/Insights028";
 import React from "react";
 import { Routes, Route } from "react-router-dom";
 import { Home } from "./pages/Home";
@@ -37,7 +38,7 @@ const App = () => (
     {/* Admin */}
     <Route path="/admin/login" element={<AdminLogin />} />
     <Route path="/admin" element={<AdminDashboard />} />
-    <Route path="*" element={<NotFound />} />
+    <Route path="/auction/history" element={<AuctionHistory028/>}/><Route path="/player/:id" element={<Profile028/>}/><Route path="/admin/control" element={<Control028/>}/><Route path="*" element={<NotFound />} />
   </Routes>
 );
 

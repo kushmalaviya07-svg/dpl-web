@@ -1,3 +1,6 @@
+import {FanPoll} from "../components/028/FanPoll";
+import { MVP028 } from "./Insights028";
+import { Link } from "react-router-dom";
 import React, { useEffect, useState } from "react";
 import { Header, Footer } from "../components/Layout";
 import { supabase } from "../hooks/useSupabase";
@@ -14,6 +17,7 @@ interface StatPlayer {
 // Broadcast-style season leaders — real stats from rpc_get_season_stats.
 // Orange cap = leading run scorer; Purple cap = leading wicket taker.
 export const SeasonLeaders: React.FC = () => {
+  const [tournamentId,setTournamentId]=useState("");
   const [stats, setStats] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,6 +26,7 @@ export const SeasonLeaders: React.FC = () => {
       try {
         const { data: tournaments } = await supabase.from("tournaments").select("id").limit(1);
         if (!tournaments?.length) throw new Error("Tournament not found");
+        setTournamentId(tournaments[0].id);
         const { data, error } = await supabase.rpc("rpc_get_season_stats", { p_tournament_id: tournaments[0].id });
         if (error) throw error;
         setStats(data);
@@ -45,7 +50,7 @@ export const SeasonLeaders: React.FC = () => {
       )}
       <div className="flex-1 min-w-0">
         <div className="text-white font-medium truncate flex items-center gap-2">
-          {p.full_name}
+          <Link to={"/player/"+p.player_id}>{p.full_name}</Link>
           {cap === "orange" && rank === 0 && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-orange-500/30 text-orange-300">ORANGE CAP</span>}
           {cap === "purple" && rank === 0 && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-purple-500/30 text-purple-300">PURPLE CAP</span>}
         </div>
@@ -61,7 +66,7 @@ export const SeasonLeaders: React.FC = () => {
       {!players || players.length === 0 ? (
         <p className="text-white/30 text-sm italic py-4">No data yet — stats appear as matches are played.</p>
       ) : (
-        players.slice(0, 10).map((p, i) => (
+        players.slice(0, 5).map((p, i) => (
           <PlayerRow key={p.player_id + i} p={p} value={render(p)} rank={i} cap={cap} />
         ))
       )}
@@ -79,6 +84,8 @@ export const SeasonLeaders: React.FC = () => {
 
         {!stats && !error && <div className="text-white/40 py-12 text-center">Loading statistics…</div>}
 
+        <MVP028/>
+        {tournamentId&&<FanPoll kind="fan_favourite" scopeId={tournamentId}/>}
         {stats && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Card title="Most Runs" players={stats.most_runs} render={(p) => `${p.runs} runs`} cap="orange" />

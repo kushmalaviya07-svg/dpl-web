@@ -1,0 +1,8 @@
+DPL 024 — Match Finish and Standings
+1. Preserve your restore point and take an independent backup. Stop scoring while installing.
+2. Run migrations/024_match_finish.sql in Supabase SQL Editor as the project database administrator. It installs two RPCs and rebuilds derived standings; it does not delete match or auction records. It uses the configured tournament points and over limits, nine-player/eight-wicket rules, and exact legal-ball NRR.
+3. Copy src into your current project, replacing only the included files. This patch is based on the original project plus Update 023 and does not replace the auction or dashboard files.
+4. npm run build; npm run dev; hard refresh.
+5. If your second innings has already ended in the test match, open it in Admin Live Scoring and click FINISH MATCH / PUBLISH RESULT. This calculates the result in the database, marks the match completed, and recalculates league standings. No separate verification is required for ordinary wins or league ties. Tied playoffs still need the existing tie-break workflow. A completed match cannot be undone using normal scoring undo.
+6. Verify the public match centre, public standings, and match schedule. Restore test data with your existing restore script only after testing. If the snapshot predates the standings initialization, rerun 024_match_finish.sql after the restore to rebuild standings from restored results (not the trial results).
+TypeScript checked successfully; live database execution and browser rendering not verified here. Keep Update 023 SQL functions installed.

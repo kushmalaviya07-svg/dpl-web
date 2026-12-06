@@ -7,11 +7,11 @@ import {
 } from '../scoringEngine';
 
 describe('DPL constants', () => {
-  it('all-out is at 8 wickets (9 playing players)', () => {
-    expect(ALL_OUT_WICKETS).toBe(8);
+  it('all-out is at 9 wickets (10 playing players)', () => {
+    expect(ALL_OUT_WICKETS).toBe(9);
   });
-  it('playing nine is 9 with 1 reserve', () => {
-    expect(MAX_PLAYING_9).toBe(9);
+  it('playing ten is 10 without reserve', () => {
+    expect(MAX_PLAYING_9).toBe(10);
     expect(MAX_PLAYERS_PER_TEAM).toBe(10);
     expect(MAX_TOTAL_PLAYERS).toBe(40);
   });
@@ -37,13 +37,13 @@ describe('run rates', () => {
   });
 });
 
-describe('innings end conditions (8 wickets)', () => {
+describe('innings end conditions (9 wickets)', () => {
   const base = { totalWickets: 0, legalBalls: 0, maxOvers: 20 };
-  it('not ended at 7 wickets', () => {
-    expect(shouldInningsEnd({ ...base, totalWickets: 7 })).toBe(false);
+  it('not ended at 8 wickets', () => {
+    expect(shouldInningsEnd({ ...base, totalWickets: 8 })).toBe(false);
   });
-  it('ends at 8 wickets (all out)', () => {
-    expect(shouldInningsEnd({ ...base, totalWickets: 8 })).toBe(true);
+  it('ends at 9 wickets (all out)', () => {
+    expect(shouldInningsEnd({ ...base, totalWickets: 9 })).toBe(true);
   });
   it('ends when overs exhausted', () => {
     expect(shouldInningsEnd({ ...base, legalBalls: 120 })).toBe(true);
@@ -52,9 +52,9 @@ describe('innings end conditions (8 wickets)', () => {
 
 describe('target and margins', () => {
   it('target reached', () => expect(isTargetReached(120, 120)).toBe(true));
-  it('chasing team wins by wickets (8-wicket base)', () => {
+  it('chasing team wins by wickets (9-wicket base)', () => {
     const m = calculateWinningMargin(121, 120, 4, true);
-    expect(m).toEqual({ type: 'wickets', value: 4 }); // 8 - 4
+    expect(m).toEqual({ type: 'wickets', value: 5 }); // 9 - 4
   });
   it('batting first team wins by runs', () => {
     const m = calculateWinningMargin(150, 140, 6, false);
@@ -107,15 +107,15 @@ describe('applyBall', () => {
     expect(r.innings.totalRuns).toBe(1);
   });
 
-  it('wicket increments and detects all-out at 8', () => {
-    const r = applyBall(makeInnings({ totalWickets: 7 }), makeBall({ isWicket: true, runs: 0 }));
-    expect(r.innings.totalWickets).toBe(8);
+  it('wicket increments and detects all-out at 9', () => {
+    const r = applyBall(makeInnings({ totalWickets: 8 }), makeBall({ isWicket: true, runs: 0 }));
+    expect(r.innings.totalWickets).toBe(9);
     expect(r.allOut).toBe(true);
   });
 
-  it('all-out NOT at 7 wickets', () => {
-    const r = applyBall(makeInnings({ totalWickets: 6 }), makeBall({ isWicket: true, runs: 0 }));
-    expect(r.innings.totalWickets).toBe(7);
+  it('all-out NOT at 8 wickets', () => {
+    const r = applyBall(makeInnings({ totalWickets: 7 }), makeBall({ isWicket: true, runs: 0 }));
+    expect(r.innings.totalWickets).toBe(8);
     expect(r.allOut).toBe(false);
   });
 
@@ -125,10 +125,10 @@ describe('applyBall', () => {
   });
 });
 
-describe('playing 9 validation', () => {
-  it('exactly 9 is valid', () => expect(validatePlayingNines(9)).toBe(true));
+describe('playing 10 validation', () => {
+  it('exactly 9 is invalid', () => expect(validatePlayingNines(9)).toBe(false));
   it('8 is invalid', () => expect(validatePlayingNines(8)).toBe(false));
-  it('10 is invalid for playing (10 includes reserve)', () => expect(validatePlayingNines(10)).toBe(false));
+  it('10 is valid for playing', () => expect(validatePlayingNines(10)).toBe(true));
 });
 
 describe('gully chances (default 3)', () => {

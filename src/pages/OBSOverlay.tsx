@@ -1,3 +1,6 @@
+import {useAchievementEvents} from '../components/028/AchievementEvents';
+import {BroadcastEventOverlay} from '../components/vfx/BroadcastEventOverlay';
+import {supabase} from '../hooks/useSupabase';
 import React, { useEffect } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useMatchState } from "../hooks/useMatchState";
@@ -11,6 +14,9 @@ export const OBSOverlay: React.FC = () => {
   const params2 = useParams();
   const matchId = params.get("match") || params2.matchId || null;
   const snapshot = useMatchState(matchId);
+  const [quota,setQuota]=React.useState<number|null>(null);
+  useEffect(()=>{if(snapshot.match?.tournament_id)void supabase.from("tournaments").select("overs_per_innings").eq("id",snapshot.match.tournament_id).single().then(({data})=>{if(data)setQuota(data.overs_per_innings);});},[snapshot.match?.tournament_id]);
+  const achievement=useAchievementEvents(snapshot,matchId,quota);
 
   // Transparent background - OBS captures through it
   React.useEffect(() => {
@@ -32,6 +38,7 @@ export const OBSOverlay: React.FC = () => {
 
   return (
     <div className="overlay-root" style={{ background: "transparent", width: "100vw", height: "100vh", pointerEvents: "none" }}>
+      <BroadcastEventOverlay key={achievement.key} event={achievement.event} onComplete={achievement.clear}/>
       {/* Scorebug: bottom-left, within 1920x1080 safe area */}
       <div
         style={{

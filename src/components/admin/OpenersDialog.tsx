@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { X, Check } from "lucide-react";
+import { readableAccent } from "../teamContrast";
 import { useMotionSettings } from "../MotionSettings";
 import { SelectablePlayer } from "./PlayerSelectDialog";
 
 interface Props {
   open: boolean;
-  batters: SelectablePlayer[];   // batting team playing 9
-  bowlers: SelectablePlayer[];   // bowling team playing 9
+  batters: SelectablePlayer[];   // batting team playing 10
+  bowlers: SelectablePlayer[];   // bowling team playing 10
   battingAccent: string;
   bowlingAccent: string;
   onConfirm: (strikerId: string, nonStrikerId: string, bowlerId: string) => void;
@@ -38,7 +39,7 @@ export const OpenersDialog: React.FC<Props> = ({
   }, [open]);
 
   const list = step === "bowler" ? bowlers : batters;
-  const accent = step === "bowler" ? bowlingAccent : battingAccent;
+  const accent = readableAccent(step === "bowler" ? bowlingAccent : battingAccent);
   const meta = STEP_META[step];
 
   const pick = (id: string) => {
@@ -78,7 +79,7 @@ export const OpenersDialog: React.FC<Props> = ({
           <div className="flex items-start justify-between">
             <div>
               <h3 className="font-display text-lg font-bold text-white">Opening Players</h3>
-              <p className="text-white/40 text-xs mt-0.5">{meta.hint}</p>
+              <p className="text-white/75 text-xs mt-0.5">{meta.hint}</p>
             </div>
             <button onClick={onClose} className="p-1.5 rounded-lg bg-white/5 text-white/50 hover:text-white">
               <X className="h-4 w-4" />
@@ -93,7 +94,7 @@ export const OpenersDialog: React.FC<Props> = ({
                   <div className="h-1 rounded-full" style={{
                     background: done ? accent : current ? accent + "66" : "rgba(255,255,255,0.08)",
                   }} />
-                  <div className={`text-[10px] mt-1 ${current ? "text-white" : "text-white/30"}`}>
+                  <div className={`text-[10px] mt-1 ${current ? "text-white" : "text-white/70"}`}>
                     {i + 1}. {STEP_META[s].label}
                   </div>
                 </div>
@@ -105,8 +106,8 @@ export const OpenersDialog: React.FC<Props> = ({
         {/* Player list for current step */}
         <div className="overflow-y-auto px-3 py-2" style={{ maxHeight: "52vh" }}>
           {list.length === 0 ? (
-            <p className="text-white/30 text-sm text-center py-8">
-              {step === "bowler" ? "Bowler list unavailable — is the playing 9 saved?" : "Batting squad unavailable — is the playing 9 saved?"}
+            <p className="text-white/70 text-sm text-center py-8">
+              {step === "bowler" ? "Bowler list unavailable — is the playing 10 saved?" : "Batting squad unavailable — is the playing 10 saved?"}
             </p>
           ) : (
             list.map((p, idx) => {
@@ -117,7 +118,7 @@ export const OpenersDialog: React.FC<Props> = ({
                   onClick={() => { if (!taken) pick(p.player_id); }}
                   disabled={taken}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 mb-1.5 rounded-xl border text-left transition-colors ${
-                    taken ? "opacity-30 cursor-not-allowed border-white/5" : "border-white/10 bg-white/5 hover:bg-white/10"
+                    taken ? "cursor-not-allowed border-white/5" : "border-white/10 bg-white/5 hover:bg-white/10"
                   }`}
                 >
                   {p.photo_url ? (
@@ -129,9 +130,9 @@ export const OpenersDialog: React.FC<Props> = ({
                   )}
                   <div className="flex-1 min-w-0">
                     <div className="text-white text-sm font-medium truncate">{p.full_name}</div>
-                    <div className="text-white/40 text-xs capitalize">{p.role}</div>
+                    <div className="text-white/75 text-xs capitalize">{p.role}</div>
                   </div>
-                  {taken && <Check className="h-4 w-4 text-white/30" />}
+                  {taken && <Check className="h-4 w-4 text-white/70" />}
                 </button>
               );
             })
@@ -143,8 +144,8 @@ export const OpenersDialog: React.FC<Props> = ({
           <button
             onClick={() => allSet && onConfirm(striker!, nonStriker!, bowler!)}
             disabled={!allSet}
-            className="w-full py-3.5 rounded-xl font-display font-bold text-black disabled:opacity-30 transition-all active:scale-[0.98]"
-            style={{ background: battingAccent }}
+            className="w-full py-3.5 rounded-xl font-display font-bold text-black disabled:cursor-not-allowed transition-all active:scale-[0.98]"
+            style={{ background: allSet ? readableAccent(battingAccent) : "#303b4b", color: allSet ? "#09111c" : "#e2e8f0" }}
           >
             {allSet ? "START INNINGS" : `Select ${meta.label}…`}
           </button>

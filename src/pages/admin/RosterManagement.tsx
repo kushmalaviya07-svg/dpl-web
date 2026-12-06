@@ -1,237 +1,70 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { supabase } from "../../hooks/useSupabase";
-import { PlayerPhotoManager } from "../../components/admin/PlayerPhotoManager";
 
-interface TeamPlayer {
-  id: string;
-  full_name: string;
-  role: string;
-  jersey_number: number | null;
-  photo_url: string | null;
-  initials: string;
+interface Candidate {
+  id: string; name: string; photo_url: string | null; team_id: string | null;
+  kind: 'candidate' | 'owner' | 'retained' | 'sold'; price: number; last_round: number;
+  auction_role: string | null; season1_runs: number | null; season1_wickets: number | null;
+  captain: boolean;
 }
+interface Team { id: string; short_name: string; full_name: string; }
+const assigned = (p: Candidate) => ['owner', 'retained', 'sold'].includes(p.kind) && !!p.team_id;
+const rank = { owner: 0, retained: 1, sold: 2, candidate: 3 };
+const status = (p: Candidate) => p.kind === 'candidate' ? (p.last_round > 0 ? 'Unsold / awaiting draw' : 'Candidate') : ({ owner: 'Owner', retained: 'Retained', sold: 'Sold' }[p.kind]);
+const manage = (name = '') => '/admin/auction?tab=Players' + (name ? '&search=' + encodeURIComponent(name) : '');
 
-interface Team {
-  id: string;
-  short_name: string;
-  full_name: string;
-  accent_color: string;
-}
-
-const ROLES = ["batsman", "bowler", "allrounder", "wicketkeeper"] as const;
-
-// Manual player registration — starts at ZERO, admin enters every real player.
-// Max 10 per team (9 playing + 1 reserve), 40 total. No dummy data anywhere.
 export const RosterManagement: React.FC = () => {
   const [teams, setTeams] = useState<Team[]>([]);
+  const [players, setPlayers] = useState<Candidate[]>([]);
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
-  const [teamPlayers, setTeamPlayers] = useState<TeamPlayer[]>([]);
-  const [name, setName] = useState("");
-  const [role, setRole] = useState<string>("batsman");
-  const [jersey, setJersey] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-
-  useEffect(() => {
-    supabase.from("teams").select("id, short_name, full_name, accent_color").then(({ data }) => setTeams(data || []));
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const seq = useRef(0);
+  const load = useCallback(async () => {
+    const request = ++seq.current;
+    try {
+      const [c, t] = await Promise.all([
+        supabase.from('auction_candidates').select('id,name,photo_url,team_id,kind,price,last_round,auction_role,season1_runs,season1_wickets,captain').order('name'),
+        supabase.from('teams').select('id,short_name,full_name').order('short_name'),
+      ]);
+      if (request !== seq.current) return;
+      if (c.error || t.error) throw c.error || t.error;
+      setPlayers(c.data || []); setTeams(t.data || []); setError('');
+    } catch (e) {
+      if (request === seq.current) setError((e as {message?: string})?.message || 'Unable to load auction roster');
+    } finally { if (request === seq.current) setLoading(false); }
   }, []);
-
   useEffect(() => {
-    if (!selectedTeam) { setTeamPlayers([]); return; }
-    supabase
-      .from("team_players")
-      .select("position, player:players(id, full_name, role, jersey_number, photo_url, initials)")
-      .eq("team_id", selectedTeam)
-      .order("position")
-      .then(({ data }) => setTeamPlayers((data || []).map((r: any) => r.player)));
-  }, [selectedTeam]);
-
-  const initialsOf = (n: string) =>
-    n.trim().split(/\s+/).map((w) => w[0]).join("").toUpperCase().slice(0, 2) || "?";
-
-  const registerPlayer = async () => {
-    setError(null);
-    if (!name.trim()) { setError("Player name is required."); return; }
-    if (!selectedTeam) { setError("Select a team first."); return; }
-    setBusy(true);
-    try {
-      // 1. create player
-      const { data: player, error: pErr } = await supabase
-        .from("players")
-        .insert({
-          full_name: name.trim(),
-          role,
-          jersey_number: jersey ? Number(jersey) : null,
-          initials: initialsOf(name),
-        })
-        .select()
-        .single();
-      if (pErr) throw pErr;
-
-      // 2. assign to team at first free slot (transactional cap enforced by DB trigger)
-      const position = teamPlayers.length + 1;
-      const { error: tpErr } = await supabase
-        .from("team_players")
-        .insert({ team_id: selectedTeam, player_id: player.id, position });
-      if (tpErr) {
-        await supabase.from("players").delete().eq("id", player.id);
-        throw tpErr;
-      }
-
-      setName(""); setJersey("");
-      const { data } = await supabase
-        .from("team_players")
-        .select("position, player:players(id, full_name, role, jersey_number, photo_url, initials)")
-        .eq("team_id", selectedTeam)
-        .order("position");
-      setTeamPlayers((data || []).map((r: any) => r.player));
-    } catch (e) {
-      setError((e as Error).message.includes("Maximum 10")
-        ? "This team already has 10 players (9 playing + 1 reserve)."
-        : "Registration failed: " + (e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveEdit = async () => {
-    if (!editingId) return;
-    setBusy(true);
-    try {
-      const { error } = await supabase.from("players").update({
-        full_name: name.trim(),
-        role,
-        jersey_number: jersey ? Number(jersey) : null,
-        initials: initialsOf(name),
-      }).eq("id", editingId);
-      if (error) throw error;
-      setEditingId(null); setName(""); setJersey("");
-      const { data } = await supabase
-        .from("team_players")
-        .select("position, player:players(id, full_name, role, jersey_number, photo_url, initials)")
-        .eq("team_id", selectedTeam)
-        .order("position");
-      setTeamPlayers((data || []).map((r: any) => r.player));
-    } catch (e) {
-      setError("Update failed: " + (e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const startEdit = (p: TeamPlayer) => {
-    setEditingId(p.id);
-    setName(p.full_name);
-    setRole(p.role);
-    setJersey(p.jersey_number ? String(p.jersey_number) : "");
-  };
-
-  return (
-    <div className="max-w-4xl mx-auto p-4">
-      <h1 className="font-display text-3xl font-bold text-white mb-2">Player Registration</h1>
-      <p className="text-white/50 text-sm mb-6">
-        Register real players manually — up to 10 per team (9 playing + 1 reserve), 40 total.
-        Teams start with zero players.
-      </p>
-
-      {/* Team selector */}
-      <div className="grid grid-cols-4 gap-2 mb-6">
-        {teams.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setSelectedTeam(t.id)}
-            className={`py-3 rounded-xl border font-display font-bold transition-all ${
-              selectedTeam === t.id
-                ? "bg-ember/20 text-ember border-ember/50"
-                : "bg-white/5 text-white/60 border-white/10 hover:text-white"
-            }`}
-          >
-            {t.short_name}
-          </button>
-        ))}
-      </div>
-
-      {selectedTeam && (
-        <>
-          {/* Registration form */}
-          <div className="bg-graphite/50 border border-white/10 rounded-2xl p-4 mb-6">
-            <h2 className="text-white/60 text-sm font-semibold mb-3">
-              {editingId ? "EDIT PLAYER" : "REGISTER NEW PLAYER"} ({teamPlayers.length}/10 slots filled)
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              <input
-                placeholder="Full name (English or Gujarati)"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="py-2 px-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/30 md:col-span-2"
-              />
-              <select value={role} onChange={(e) => setRole(e.target.value)}
-                className="py-2 px-3 bg-white/5 border border-white/10 rounded-lg text-white">
-                {ROLES.map((r) => (
-                  <option key={r} value={r} className="bg-graphite">
-                    {r.charAt(0).toUpperCase() + r.slice(1)}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="number" min={1} max={99} placeholder="Jersey # (optional)"
-                value={jersey}
-                onChange={(e) => setJersey(e.target.value)}
-                className="py-2 px-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-white/30"
-              />
-            </div>
-            {error && <p className="text-red-400 text-sm mt-2">{error}</p>}
-            <div className="flex gap-2 mt-3">
-              <button onClick={editingId ? saveEdit : registerPlayer} disabled={busy}
-                className="px-6 py-2 bg-ember hover:bg-ember/80 disabled:opacity-50 text-white rounded-lg font-semibold transition-colors">
-                {editingId ? "Save Changes" : "Register Player"}
-              </button>
-              {editingId && (
-                <button onClick={() => { setEditingId(null); setName(""); setJersey(""); }}
-                  className="px-4 py-2 bg-white/5 text-white/70 rounded-lg font-semibold">Cancel</button>
-              )}
-            </div>
-          </div>
-
-          {/* Roster slots — empty slots stay empty, never faked */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            {Array.from({ length: 10 }, (_, i) => {
-              const p = teamPlayers[i];
-              return (
-                <div key={i}
-                  className={`rounded-xl border p-3 flex flex-col items-center gap-2 ${
-                    p ? "bg-white/5 border-white/10" : "bg-transparent border-dashed border-white/15"
-                  }`}>
-                  {p ? (
-                    <>
-                      <PlayerPhotoManager
-                        playerId={p.id}
-                        playerName={p.full_name}
-                        currentPhotoUrl={p.photo_url}
-                        initials={p.initials}
-                        onPhotoChange={(url) => {
-                          setTeamPlayers((tp) => tp.map((x) => (x.id === p.id ? { ...x, photo_url: url } : x)));
-                        }}
-                      />
-                      <div className="text-center">
-                        <div className="text-white text-sm font-medium leading-tight">{p.full_name}</div>
-                        <div className="text-white/40 text-xs">
-                          {p.role}{p.jersey_number ? ` · #${p.jersey_number}` : ""}
-                        </div>
-                      </div>
-                      <button onClick={() => startEdit(p)}
-                        className="text-ember text-xs font-semibold hover:underline">Edit</button>
-                    </>
-                  ) : (
-                    <div className="h-24 flex items-center text-white/25 text-xs">Empty slot</div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
+    void load();
+    const channel = supabase.channel('admin-player-directory')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'auction_candidates' }, () => void load())
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'auction_state' }, () => void load()).subscribe();
+    const interval = window.setInterval(() => void load(), 3000);
+    return () => { ++seq.current; window.clearInterval(interval); void supabase.removeChannel(channel); };
+  }, [load]);
+  const squad = players.filter(p => assigned(p) && p.team_id === selectedTeam);
+  const visible = (selectedTeam ? [...squad].sort((a,b) => rank[a.kind] - rank[b.kind] || a.name.localeCompare(b.name)) : players)
+    .filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const teamName = (id: string | null) => teams.find(t => t.id === id)?.short_name || '—';
+  const tabs = [{ id: null, label: 'All Players', count: players.length }, ...teams.map(t => ({ id: t.id, label: t.short_name, count: players.filter(p => assigned(p) && p.team_id === t.id).length }))];
+  return <div className="max-w-6xl mx-auto p-4">
+    <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+      <div><p className="text-ember text-xs font-bold tracking-widest">DPL LIVE / AUCTION ROSTER</p><h1 className="font-display text-3xl font-bold text-white mt-1">Player Directory</h1><p className="text-white/50 text-sm mt-1">Live auction registrations and official team selections. Manage player details in Auction Studio.</p></div>
+      <Link to={manage()} className="px-4 py-2 bg-ember text-white rounded-lg font-semibold">Manage / register players ↗</Link>
     </div>
-  );
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+      {[['Registered',players.length],['Owners',players.filter(p=>p.kind==='owner').length],['Retained',players.filter(p=>p.kind==='retained').length],['Sold',players.filter(p=>p.kind==='sold').length]].map(([label,count])=><div key={label} className="rounded-xl bg-white/5 border border-white/10 p-4"><p className="text-white/50 text-xs uppercase">{label}</p><strong className="text-2xl text-white">{loading?'—':count}</strong></div>)}
+    </div>
+    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-5" aria-label="Player roster filters">
+      {tabs.map(t=><button key={t.id || 'all'} aria-pressed={selectedTeam===t.id} onClick={()=>{setSelectedTeam(t.id);setSearch('');}} className={`py-3 rounded-xl border font-bold ${selectedTeam===t.id?'bg-ember/20 text-ember border-ember/50':'bg-white/5 text-white/60 border-white/10 hover:text-white'}`}>{t.label}<span className="block text-xs font-normal mt-1">{loading?'—':t.id?`${t.count}/10`:t.count}</span></button>)}
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-3 mb-4"><div><h2 className="text-white font-bold text-lg">{selectedTeam?`${teamName(selectedTeam)} squad`:'All auction players'}</h2><p className="text-white/50 text-xs">{selectedTeam?`${squad.length}/10 assigned · ${squad.filter(p=>p.kind==='owner').length}/1 owner · ${squad.filter(p=>p.kind==='retained').length}/1 retained · ${squad.filter(p=>p.kind==='sold').length}/8 purchased`:`${players.length} registered · ${players.filter(p=>p.kind==='candidate').length} awaiting selection`}</p></div><div className="flex gap-2"><input aria-label="Search players" placeholder="Search player name" value={search} onChange={e=>setSearch(e.target.value)} className="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-white min-w-0"/><button onClick={()=>void load()} className="px-3 py-2 rounded-lg border border-white/10 text-white/70">Refresh</button></div></div>
+    {error && <p role="alert" className="text-red-400 mb-4">Could not refresh roster: {error}. Displayed data may be stale.</p>}
+    {loading ? <p className="text-white/50">Loading auction players…</p> : !visible.length ? <div className="border border-dashed border-white/15 rounded-xl p-8 text-center text-white/50">{search?'No matching players.':selectedTeam?'No owner, retained or sold players assigned yet.':'No auction players registered yet.'}</div> : <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+      {visible.map(p=><article key={p.id} className="rounded-xl border border-white/10 bg-white/5 p-4 flex flex-col gap-3"><div className="flex gap-3 items-center"><div className="w-14 h-14 shrink-0 rounded-full bg-white/10 overflow-hidden flex items-center justify-center text-white/60 font-bold">{p.photo_url?<img src={p.photo_url} alt={p.name} className="w-full h-full object-cover"/>:p.name.trim().split(/\s+/).map(s=>s[0]).join('').slice(0,2).toUpperCase()}</div><div className="min-w-0"><h3 className="text-white font-semibold break-words">{p.name}</h3><p className="text-white/50 text-xs">{p.auction_role || 'All-rounder'}{p.captain?' · Captain':''}</p><p className="text-ember text-xs font-medium">{status(p)}{assigned(p)?` · ${teamName(p.team_id)}`:''}</p></div></div><div className="bg-black/20 rounded-lg p-3"><p className="text-white/50 text-xs mb-2">DPL SEASON 1 RECORD</p><div className="grid grid-cols-2 gap-2"><div><strong className="text-white text-lg">{p.season1_runs ?? '—'}</strong><p className="text-white/40 text-xs">Runs</p></div><div><strong className="text-white text-lg">{p.season1_wickets ?? '—'}</strong><p className="text-white/40 text-xs">Wickets</p></div></div></div><div className="flex justify-between items-center gap-2 mt-auto"><span className="text-white/60 text-xs">{assigned(p)?`${p.price.toLocaleString('en-IN')} PTS`:'Not assigned'}</span><Link to={manage(p.name)} className="text-ember text-xs font-semibold hover:underline">Edit / photo ↗</Link></div></article>)}
+    </div>}
+    <p className="mt-6 text-white/40 text-xs">This directory uses auction registrations, not manually entered scoring roster records. Updates refresh automatically.</p>
+  </div>;
 };

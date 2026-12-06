@@ -1,0 +1,11 @@
+DPL AFTERBURN 018 — ROSTER UPDATE
+This ZIP is a cumulative auction patch, not a standalone website.
+1. Back up your project and Supabase database. Confirm migration 015 is already applied; if not, apply it after migration 014.
+2. In Supabase SQL Editor inspect: SELECT id,name,kind,team_id,player_id FROM public.auction_candidates;
+   Verify these are exactly the four candidates you intend to replace (or an empty list).
+3. Run migrations/018_replace_auction_roster.sql once. It imports 38 players in a transaction. It refuses to run if the count is not 0 or 4, or if existing assignments, bids or payments are present. Do not rerun after success. No players or team tables are deleted. Existing linked player records are not automatically matched to new candidates.
+4. Extract src/ and public/ into the existing project root, preserving folders, replacing files. Existing project assets, environment and dependencies are required.
+5. Run npm test and npm run build in your complete project. Verify admin, public and projector pages; confirm 38 players, photos empty, and records correct. Commit and deploy via your existing workflow.
+6. Add the remaining players using the existing Register player form. Upload photos and choose owners and retained players manually. All-rounder is the default auction role. Unknown stats remain blank.
+7. The original rules require 4 owners + 4 retained + at least 32 other candidates (40 minimum); no rules changed.
+The live database was not accessed or changed. The full project was not supplied, so a complete build could not be run here.
