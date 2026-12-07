@@ -5,6 +5,7 @@ import App from './App';
 import './index.css';
 import './elite.css';
 import "./arena.css";
+import "./next-era.css";
 import { MotionDirector } from './components/MotionDirector';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

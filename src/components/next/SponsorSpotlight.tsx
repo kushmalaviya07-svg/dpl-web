@@ -1,0 +1,3 @@
+import React,{useEffect,useState} from 'react';
+import {partners} from '../PremiumBrand';
+export function SponsorSpotlight({active=true}:{active?:boolean}){const [i,I]=useState(0);useEffect(()=>{if(!active)return;const timer=setInterval(()=>{if(!document.hidden)I(x=>(x+1)%partners.length)},10000);return()=>clearInterval(timer)},[active]);if(!active)return null;const [name,file]=partners[i];return <aside className="ne-spotlight" aria-label="Sponsor spotlight"><span>DEVADHIRAJ / PARTNER SPOTLIGHT</span><div key={file}><img loading="lazy" src={`/assets/images/broadcast/${file}.png`} alt=""/><strong>{name}</strong></div></aside>}

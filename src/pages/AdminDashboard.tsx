@@ -1,3 +1,4 @@
+import {FanAdmin036} from './Quiz036';
 import { Connection } from '../components/028/Connection';
 import React, { useState } from "react";
 import { useAuth } from "../hooks/useAuth";
@@ -26,6 +27,7 @@ const NAV = [
   { key: "stats", label: "Statistics", icon: Activity },
   { key: "exports", label: "Match Records / Exports", icon: FileDown },
   { key: "vfx", label: "VFX Preview Studio", icon: Wand2 },
+  { key: "fan", label: "Fan & Heritage", icon: Trophy },
   { key: "settings", label: "Settings", icon: Settings },
 ] as const;
 
@@ -128,7 +130,7 @@ export const AdminDashboard: React.FC = () => {
   return (
     <div className="min-h-screen bg-graphite text-white elite-admin">
       <header className="border-b border-white/10 px-4 py-3 flex items-center justify-between">
-        <div className="font-display font-bold">DPL LIVE / CONTROL ROOM</div><a href="/admin/auction" className="px-3 py-2 bg-ember rounded">Auction Studio</a>
+        <div className="ne-admin-brand"><img src="/assets/images/broadcast/organizer.png" alt=""/><div><small>DEVADHIRAJ YUVA MANDAL</small><strong>DPL / COMMAND CENTRE</strong></div></div><a href="/admin/auction" className="px-3 py-2 bg-ember rounded">Auction Studio</a>
         <div className="flex items-center gap-3"><Connection/><a href="/admin/control" className="text-sm text-lime-300">Control tools</a>
           <span className="text-white/40 text-sm hidden md:inline">{user.email}</span>
           <button onClick={() => signOut()} className="px-3 py-1.5 bg-white/5 rounded-lg text-sm flex items-center gap-1.5 hover:bg-white/10">
@@ -311,6 +313,7 @@ export const AdminDashboard: React.FC = () => {
 
           {active === "vfx" && <VFXPreviewStudio />}
 
+          {active === "fan" && <FanAdmin036/>}
           {active === "settings" && <SettingsPanel />}
         </main>
       </div>

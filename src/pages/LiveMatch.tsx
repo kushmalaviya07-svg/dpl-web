@@ -1,3 +1,4 @@
+import {SponsorSpotlight} from "../components/next/SponsorSpotlight";
 import {useAchievementEvents} from '../components/028/AchievementEvents';
 import {AchievementSound} from '../components/028/AchievementSound';
 import {FanPoll} from '../components/028/FanPoll';
@@ -61,6 +62,7 @@ export const LiveMatch: React.FC = () => {
       <main className="dpl-section dpl-match-page">
         <p className="dpl-kicker">MATCH CENTRE / MATCH {match.match_number} / {finished?"COMPLETED":bothDone?"INNINGS COMPLETE":inningsDone?"INNINGS BREAK":match.status}</p><h1>{matches.find(m=>m.id===matchId)?.match_teams.map(t=>teams.find(x=>x.id===t.team_id)?.short_name||'TBD').join('  VS  ')||'Match centre'}</h1>
         <AchievementSound event={achievement.event} eventKey={achievement.key}/>
+        {inningsDone&&!finished&&<SponsorSpotlight/>}{activeInnings&&<Comment35 balls={snapshot.ballByBall.filter(b=>b.innings_id===innings?.id)}/> }
         {/* Score header */}
         <div className="elite-score">
           <div className="flex items-center justify-center gap-6 flex-wrap mb-4">{[battingSide,bowlingSide].map((t,i)=><React.Fragment key={i}>{i===1&&<strong className="text-white/50">VS</strong>}{t&&<div className={`rounded-2xl p-3 min-w-[100px] ${i===0&&activeInnings?'border-2 border-lime-300 bg-lime-300/10 shadow-lg':'border border-white/10'}`}>{t.logo_url&&<img src={t.logo_url} alt="" className="h-20 w-20 object-contain mx-auto"/>}<strong>{t.short_name}</strong><p className="text-xs text-white/60">{innings?(i===0?(activeInnings?'BATTING':'LAST BATTED'):(activeInnings?'FIELDING':'OPPONENT')):'TEAM'}</p></div>}</React.Fragment>)}</div><div className="elite-score-number">
@@ -127,3 +129,5 @@ export const LiveMatch: React.FC = () => {
     </div>
   );
 };
+
+function Comment35({balls}:{balls:any[]}){const b=[...balls].filter(b=>b.event_type!=='strike_swap').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];if(!b)return null;const lines:Record<string,string[]>={six:['બોલ તો જાણે ફરવા નીકળ્યો!','આ શોટ માટે તો તાળીઓ બને!'],four:['વાહ! બાઉન્ડ્રી સુધી સીધી સફર.','ગેપ મળી ગયો, ચાર રન આવ્યા!'],wicket:['હવે મેચમાં નવો વળાંક!','વિકેટ પડી, હવે આગળની રમત રસપ્રદ!'],runout:['દોડમાં ગડબડ થઈ ગઈ!','ક્રિકેટમાં એક સેકન્ડ પણ કિંમતી!'],dot:['બોલરનો સરસ જવાબ!','હજુ રમત બાકી છે ભાઈ!'],over:['ઓવર પૂરી, હવે નવી રણનીતિ!','છ બોલ પૂરા, નવી શરૂઆત!']};const key=b.dismissal_type==='run_out'?'runout':b.dismissal_flag?'wicket':b.batsman_scored_runs===6&&b.boundary_flag?'six':b.batsman_scored_runs===4&&b.boundary_flag?'four':b.over_complete?'over':b.event_type==='dot'?'dot':'';const choices=lines[key];if(!choices)return null;return <div className="ne-comment"><small>DEVADHIRAJ / ગુજરાતી કોમેન્ટ્રી</small><p>{choices[(Number(b.over_number||0)*6+Number(b.ball_number||0))%choices.length]}</p></div>}

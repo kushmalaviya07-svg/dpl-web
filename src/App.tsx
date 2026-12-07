@@ -1,27 +1,34 @@
-import { AuctionHistory028, Profile028, Control028 } from "./pages/Insights028";
-import React from "react";
+
+import React, {lazy, Suspense} from "react";
 import { Routes, Route } from "react-router-dom";
 import { Home } from "./pages/Home";
-import { Matches } from "./pages/Matches";
-import { UpcomingMatches } from "./pages/UpcomingMatches";
-import { LiveMatch } from "./pages/LiveMatch";
-import { PointsTablePage as PointsTable } from "./pages/PointsTable";
-import { SeasonLeaders } from "./pages/SeasonLeaders";
-import { Sponsors } from "./pages/Sponsors";
-import { Announcements } from "./pages/Announcements";
-import { NotFound } from "./pages/NotFound";
-import { AdminLogin } from "./pages/AdminLogin";
-import { AdminDashboard } from "./pages/AdminDashboard";
-import { OBSOverlay } from "./pages/OBSOverlay";
+const Matches=lazy(()=>import("./pages/Matches").then(m=>({default:m.Matches})));
+const UpcomingMatches=lazy(()=>import("./pages/UpcomingMatches").then(m=>({default:m.UpcomingMatches})));
+const LiveMatch=lazy(()=>import("./pages/LiveMatch").then(m=>({default:m.LiveMatch})));
+const PointsTable=lazy(()=>import("./pages/PointsTable").then(m=>({default:m.PointsTablePage})));
+const SeasonLeaders=lazy(()=>import("./pages/SeasonLeaders").then(m=>({default:m.SeasonLeaders})));
+const Sponsors=lazy(()=>import("./pages/Sponsors").then(m=>({default:m.Sponsors})));
+const Announcements=lazy(()=>import("./pages/Announcements").then(m=>({default:m.Announcements})));
+const NotFound=lazy(()=>import("./pages/NotFound").then(m=>({default:m.NotFound})));
+const AdminLogin=lazy(()=>import("./pages/AdminLogin").then(m=>({default:m.AdminLogin})));
+const AdminDashboard=lazy(()=>import("./pages/AdminDashboard").then(m=>({default:m.AdminDashboard})));
+const OBSOverlay=lazy(()=>import("./pages/OBSOverlay").then(m=>({default:m.OBSOverlay})));
 
-import { Teams } from "./pages/Teams";
+const Teams=lazy(()=>import("./pages/Teams").then(m=>({default:m.Teams})));
 
-import { Auction } from "./pages/auction/Auction";
+const Auction=lazy(()=>import("./pages/auction/Auction").then(m=>({default:m.Auction})));
 
+const Archive=lazy(()=>import("./pages/NextEra").then(m=>({default:m.Archive})));
+const Fans=lazy(()=>import("./pages/NextEra").then(m=>({default:m.Fans})));
+const AuctionHistory028=lazy(()=>import("./pages/Insights028").then(m=>({default:m.AuctionHistory028})));
+const Profile028=lazy(()=>import("./pages/Insights028").then(m=>({default:m.Profile028})));
+const Control028=lazy(()=>import("./pages/Insights028").then(m=>({default:m.Control028})));
 const App = () => (
+  <Suspense fallback={<div className="ne-loading" role="status">DEVADHIRAJ / LOADING MATCHDAY…</div>}>
   <Routes>
     {/* Public site */}
     <Route path="/" element={<Home />} />
+    <Route path="/legacy" element={<Archive/>}/><Route path="/fans" element={<Fans/>}/>
     <Route path="/matches" element={<Matches />} />
     <Route path="/upcoming" element={<UpcomingMatches />} />
     <Route path="/live/:matchId" element={<LiveMatch />} />
@@ -40,6 +47,7 @@ const App = () => (
     <Route path="/admin" element={<AdminDashboard />} />
     <Route path="/auction/history" element={<AuctionHistory028/>}/><Route path="/player/:id" element={<Profile028/>}/><Route path="/admin/control" element={<Control028/>}/><Route path="*" element={<NotFound />} />
   </Routes>
+  </Suspense>
 );
 
 export default App;
