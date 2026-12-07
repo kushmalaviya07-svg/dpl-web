@@ -1,6 +1,6 @@
 
 import React, {lazy, Suspense} from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
 import { Home } from "./pages/Home";
 const Matches=lazy(()=>import("./pages/Matches").then(m=>({default:m.Matches})));
 const UpcomingMatches=lazy(()=>import("./pages/UpcomingMatches").then(m=>({default:m.UpcomingMatches})));
@@ -23,8 +23,21 @@ const Fans=lazy(()=>import("./pages/NextEra").then(m=>({default:m.Fans})));
 const AuctionHistory028=lazy(()=>import("./pages/Insights028").then(m=>({default:m.AuctionHistory028})));
 const Profile028=lazy(()=>import("./pages/Insights028").then(m=>({default:m.Profile028})));
 const Control028=lazy(()=>import("./pages/Insights028").then(m=>({default:m.Control028})));
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  React.useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [pathname]);
+  React.useEffect(() => {
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    return () => { window.history.scrollRestoration = previous; };
+  }, []);
+  return null;
+}
 const App = () => (
   <Suspense fallback={<div className="ne-loading" role="status">DEVADHIRAJ / LOADING MATCHDAY…</div>}>
+  <ScrollToTop />
   <Routes>
     {/* Public site */}
     <Route path="/" element={<Home />} />
