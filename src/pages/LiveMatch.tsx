@@ -1,3 +1,4 @@
+import {LastSix043} from '../components/legends/PlayerLegends';
 import {SponsorSpotlight} from "../components/next/SponsorSpotlight";
 import {useAchievementEvents} from '../components/028/AchievementEvents';
 import {AchievementSound} from '../components/028/AchievementSound';
@@ -76,6 +77,7 @@ export const LiveMatch: React.FC = () => {
 
         {activeInnings&&<div className="elite-stat-grid" style={{marginBottom:16}}><section><p className="dpl-kicker">● ON STRIKE</p><h2>{names[innings.striker_id]||'Awaiting batter'}{innings.striker_id?' *':''}</h2><p className="text-lime-300 font-bold">{batterFigures(innings.striker_id)}</p><p className="text-white/60 mt-3">Non-striker: {names[innings.non_striker_id]||'Awaiting batter'}</p><p>{batterFigures(innings.non_striker_id)}</p></section><section><p className="dpl-kicker">{nextBowlerPending?'OVER COMPLETE':'CURRENT BOWLER'}</p><h2>{nextBowlerPending?'Selecting next bowler':names[innings.current_bowler_id]||'Awaiting bowler'}</h2><p className="text-white/70">{nextBowlerPending?"Previous bowler: "+(names[innings.current_bowler_id]||"—")+" · ":""}{formatOvers(bowlerFigures?.legal_balls??0)} overs · {bowlerFigures?.runs_conceded??0} runs · {bowlerFigures?.wickets??0} wickets</p></section></div>}
         {snapshot.innings.length>1&&<div className="flex gap-4 flex-wrap justify-center mb-4">{snapshot.innings.map(i=><div key={i.id} className="rounded-xl border border-white/10 p-3 text-center"><strong>{teams.find(t=>t.id===i.batting_team_id)?.short_name||'Team'} · {i.total_runs}/{i.wickets_fall}</strong><p className="text-white/60 text-sm">{formatOvers(i.legal_balls)} overs</p></div>)}</div>}
+        {innings&&<LastSix043 balls={snapshot.ballByBall.filter(b=>b.innings_id===innings.id)}/>}
         {/* Match equation */}
         {finished ? <div className="rounded-xl border border-lime-300 p-5 text-center text-lime-300 font-bold text-xl mb-4">{match.result||"Match completed"}</div> : bothDone ? <div className="rounded-xl border border-amber-300 p-4 text-center mb-4">Innings complete · awaiting Finish Match</div> : inningsDone ? <div className="p-4 text-center">Innings break</div> : null}
         {target && activeInnings && quota!=null && (
