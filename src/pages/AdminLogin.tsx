@@ -7,16 +7,19 @@ export const AdminLogin = () => {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [requestStage, setRequestStage] = useState<"auth" | "profile">("auth");
   const navigate = useNavigate();
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
     setError("");
+    setRequestStage("auth");
     try {
       const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (authError) throw authError;
       if (!data.user) throw new Error("No authenticated user returned.");
+      setRequestStage("profile");
       const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", data.user.id).maybeSingle();
       if (profileError || profile?.role !== "admin") {
         await supabase.auth.signOut();
@@ -24,7 +27,14 @@ export const AdminLogin = () => {
       }
       navigate("/admin", { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : String((err as {message?: string})?.message || err));
+      const message = err instanceof Error ? err.message : String((err as {message?: string})?.message || err);
+      if (err instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(message)) {
+        setError(requestStage === "auth"
+          ? "Connection to Supabase failed during sign-in. Check the phone's internet connection and try again. If Chrome works but the installed app does not, close the app completely and reopen it to receive the latest app update."
+          : "Sign-in succeeded, but the administrator profile request could not reach Supabase. Reopen the app with an internet connection and try again.");
+      } else {
+        setError(message);
+      }
     } finally { setBusy(false); }
   };
   return (

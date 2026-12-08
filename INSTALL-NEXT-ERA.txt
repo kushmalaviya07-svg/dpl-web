@@ -1,0 +1,34 @@
+DPL NEXT ERA — combined preview patch 031–035
+
+IMPORTANT: Keep the current deployed 029 version and your clean 44-player backup. Do not deploy this before the official auction until local tests pass. No restore/reset required.
+
+1. Back up local project or create a Git branch.
+2. Copy src/ into C:\DPL-LIVE-FINAL, replacing matching files. No dependency changes.
+3. npm run build; npm test; npm run dev. Verify Home, Auction public/admin/projector, Teams, Points, Live Match and existing controls.
+4. Optional shared quiz + Memory Wall: Run contents of migrations/035_optional_fan_legacy.sql in Supabase SQL Editor. It adds 2 isolated tables and 2 quiz RPCs, no changes to existing auction/scoring tables. Without migration those pages show an error for those features; existing tournament routes don't depend on the new tables.
+5. Test quiz submission/duplicate token, leaderboard, administrator-only Memory Wall posting/removal, image downloads, countdown, animation skip and reduced motion. Verify 44 players and bowling limit unchanged.
+6. Deploy only after tests; retain rollback commit. Do not rerun old roster imports.
+
+Included: gold/carbon organizer-led design, home rebuild, public theme, admin header, mobile tabs, route lazy loading, shorter intro, motion preferences, draw reveal/alternating bid effects, final highest sold PNG, Gujarati match commentary, sponsor spotlight, fixture countdown, fan quiz/leaderboard, player profile PNG, completed result/award graphics, champion banner, memory wall.
+
+Limitations: No live reactions or stadium mode. Existing projector kept. Quiz is casual, one entry per browser token, not identity verified or resistant to deliberate multi-token abuse. Memory wall uses organizer-provided HTTPS image URLs, not an upload/compression workflow. Season 1 winners unavailable. Exports 1080x1350 PNG on demand; unavailable/CORS-blocked photos replaced by initials. No per-sale auto-send. Existing backup028 does NOT include two new tables; export them separately if needed. No load benchmarks. TypeScript passed; Vite production build blocked by Windows-only native dependencies on Linux; no live SQL/browser/end-to-end validation.
+
+Files:
+src/next-era.css
+src/App.tsx
+src/main.tsx
+src/pages/Matches.tsx
+src/pages/Home.tsx
+src/pages/AdminDashboard.tsx
+src/pages/LiveMatch.tsx
+src/pages/NextEra.tsx
+src/pages/Insights028.tsx
+src/hooks/usePublicFixtures.ts
+src/components/MotionDirector.tsx
+src/components/Layout.tsx
+src/components/Immersive.tsx
+src/components/next/SponsorSpotlight.tsx
+src/components/next/VisualExport.tsx
+src/components/next/Matchday.tsx
+src/pages/auction/Auction.tsx
+migrations/035_optional_fan_legacy.sql

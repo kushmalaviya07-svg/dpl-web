@@ -1,0 +1,54 @@
+BEGIN;
+SELECT pg_advisory_xact_lock(38038);
+SELECT pg_advisory_xact_lock(39039);
+LOCK TABLE public.dpl38_rounds IN SHARE ROW EXCLUSIVE MODE;
+DO $$ BEGIN IF (SELECT count(*) FROM public.dpl38_rounds WHERE day BETWEEN 18 AND 20 AND opens_at IS NULL) <> 3 OR EXISTS (SELECT 1 FROM public.dpl38_attempts) THEN RAISE EXCEPTION 'Official rounds already started or missing; no changes applied'; END IF; END $$;
+UPDATE public.dpl38_rounds SET questions = '[{"q": "ક્રિકેટની એક ઓવરમાં કેટલા માન્ય બોલ હોય છે?", "a": ["4", "5", "6", "8"], "correct": 2}, {"q": "છગ્ગો મારવાથી કેટલા રન મળે?", "a": ["6", "3", "4", "5"], "correct": 0}, {"q": "DPLમાં સૌથી વધુ રન કરનારને કઈ કેપ મળે છે?", "a": ["પર્પલ કેપ", "સિલ્વર કેપ", "બ્લૂ કેપ", "ઓરેન્જ કેપ"], "correct": 3}, {"q": "DPL સીઝન 2માં એક બોલર વધુમાં વધુ કેટલી ઓવર નાખી શકે?", "a": ["1", "2", "3", "4"], "correct": 1}, {"q": "DPL સીઝન 2માં કેટલી ટીમ છે?", "a": ["4", "5", "6", "3"], "correct": 0}, {"q": "એક પણ રન કર્યા વગર બેટ્સમેન આઉટ થાય તેને શું કહેવાય?", "a": ["મેઇડન", "યોર્કર", "બાઉન્સર", "ડક"], "correct": 3}, {"q": "DPL સીઝન 1ની વિજેતા ટીમ કઈ હતી?", "a": ["RR", "RCB", "મોર્યા ઇન્ડિયન્સ", "KKR"], "correct": 2}, {"q": "DPLની 10 ખેલાડીઓની ટીમમાં કેટલી વિકેટ પડે ત્યારે ટીમ ઓલઆઉટ થાય?", "a": ["8", "9", "10", "11"], "correct": 1}, {"q": "સ્ટમ્પની પાછળ બોલ પકડનાર ખેલાડીને શું કહેવાય?", "a": ["અમ્પાયર", "બોલર", "કેપ્ટન", "વિકેટકીપર"], "correct": 3}, {"q": "ચોગ્ગો મારવાથી કેટલા રન મળે?", "a": ["4", "5", "2", "3"], "correct": 0}]'::jsonb WHERE day=18 AND opens_at IS NULL;
+UPDATE public.dpl38_rounds SET questions = '[{"q": "DPL સીઝન 1માં પર્પલ કેપ કોણે જીતી?", "a": ["રાહુલ ગોંડલિયા", "અવનિક (Avnik Dholakriya)", "તન્મય ડોબરિયા", "શ્રેય ગોંડલિયા"], "correct": 2}, {"q": "બોલર સતત ત્રણ બોલમાં ત્રણ વિકેટ લે તેને શું કહેવાય?", "a": ["હેટ્રિક", "મેઇડન", "સદી", "ચોગ્ગો"], "correct": 0}, {"q": "12 ઓવરમાં કુલ કેટલા માન્ય બોલ હોય?", "a": ["84", "60", "66", "72"], "correct": 3}, {"q": "મેચની શરૂઆતમાં ટોસ માટે શું ઉછાળવામાં આવે છે?", "a": ["બોલ", "સિક્કો", "બેટ", "સ્ટમ્પ"], "correct": 1}, {"q": "DPL સીઝન 1ની રનર-અપ ટીમ કઈ હતી?", "a": ["રોયલ ચેલેન્જર્સ બાપ્પા", "RR", "KKR", "મોર્યા ઇન્ડિયન્સ"], "correct": 0}, {"q": "IPLમાં CSKનું પૂરું નામ શું છે?", "a": ["કોલકાતા નાઇટ રાઇડર્સ", "મુંબઈ ઇન્ડિયન્સ", "પંજાબ કિંગ્સ", "ચેન્નઈ સુપર કિંગ્સ"], "correct": 3}, {"q": "બેટ્સમેનના પગ પાસે પડતા બોલને શું કહેવાય?", "a": ["વાઇડ", "બાઉન્સર", "યોર્કર", "ફુલટોસ"], "correct": 2}, {"q": "DPL સીઝન 1માં ઓરેન્જ કેપ કોણે જીતી?", "a": ["તન્મય ડોબરિયા", "અવનિક (Avnik Dholakriya)", "શ્રેય ગોંડલિયા", "રાહુલ ગોંડલિયા"], "correct": 1}, {"q": "બેટ્સમેન 100 રન કરે તેને શું કહેવાય?", "a": ["મેઇડન", "હેટ્રિક", "અડધી સદી", "સદી"], "correct": 3}, {"q": "ક્રિકેટમાં સૌથી વધુ વિકેટ લેનારને IPLમાં કઈ કેપ મળે?", "a": ["પર્પલ કેપ", "ઓરેન્જ કેપ", "બ્લૂ કેપ", "ગોલ્ડ કેપ"], "correct": 0}]'::jsonb WHERE day=19 AND opens_at IS NULL;
+UPDATE public.dpl38_rounds SET questions = '[{"q": "ભારતે 2011નો એકદિવસીય વર્લ્ડ કપ કોની કેપ્ટનશિપમાં જીત્યો?", "a": ["વિરાટ કોહલી", "રોહિત શર્મા", "મહેન્દ્રસિંહ ધોની", "કપિલ દેવ"], "correct": 2}, {"q": "બેટ્સમેન 50 રન કરે તેને શું કહેવાય?", "a": ["અડધી સદી", "સદી", "હેટ્રિક", "ડક"], "correct": 0}, {"q": "ક્રિકેટમાં એક છેડે કેટલા સ્ટમ્પ હોય છે?", "a": ["1", "2", "4", "3"], "correct": 3}, {"q": "માન્ય બોલ પર બેટ્સમેનનો શોટ ફિલ્ડર નિયમ મુજબ જમીન પર પડતાં પહેલાં પકડે તો શું થાય?", "a": ["નો બોલ", "કેચ આઉટ", "વાઇડ", "ચોગ્ગો"], "correct": 1}, {"q": "DPL સીઝન 2ની આયોજક સંસ્થા કઈ છે?", "a": ["દેવાધિરાજ યુવા મંડળ", "મુંબઈ ક્રિકેટ ક્લબ", "IPL", "ICC"], "correct": 0}, {"q": "ટીમને જીતવા 10 રન જોઈએ અને બેટ્સમેન 6 રન કરે તો કેટલા રન બાકી રહે?", "a": ["2", "3", "6", "4"], "correct": 3}, {"q": "સચિન તેંડુલકર કઈ રમત માટે જાણીતા છે?", "a": ["ફૂટબોલ", "હોકી", "ક્રિકેટ", "ટેનિસ"], "correct": 2}, {"q": "બંને બેટ્સમેન દોડીને એકબીજાના છેડે સુરક્ષિત પહોંચે તો કેટલો રન મળે?", "a": ["2", "1", "3", "4"], "correct": 1}, {"q": "મેદાન પર નિયમો અનુસાર નિર્ણય કોણ આપે?", "a": ["કેપ્ટન", "દર્શક", "કોચ", "અમ્પાયર"], "correct": 3}, {"q": "ભારતે પ્રથમ એકદિવસીય ક્રિકેટ વર્લ્ડ કપ કયા વર્ષે જીત્યો?", "a": ["1983", "2011", "2007", "2024"], "correct": 0}]'::jsonb WHERE day=20 AND opens_at IS NULL;
+-- Practice questions retain exactly the same answers and ordering.
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM public.dpl39_test_session WHERE closes_at>clock_timestamp()) THEN RAISE EXCEPTION 'Close the test quiz before applying Update 043'; END IF; END $$;
+CREATE OR REPLACE FUNCTION public.dpl39_questions() RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$ SELECT '[{"q":"૨ + ૩ કેટલા થાય?","a":["4","5","6","7"],"correct":1},{"q":"૧૦ માંથી ૪ બાદ કરીએ તો કેટલા બચે?","a":["6","7","8","9"],"correct":0},{"q":"૩ ગુણ્યા ૪ કેટલા થાય?","a":["7","10","12","14"],"correct":2},{"q":"૨૦ ને ૫ વડે ભાગીએ તો જવાબ કેટલો?","a":["2","3","5","4"],"correct":3},{"q":"આમાંથી કઈ સંખ્યા બેકી છે?","a":["3","8","9","11"],"correct":1}]'::jsonb $$;
+REVOKE ALL ON FUNCTION public.dpl39_questions() FROM PUBLIC,anon,authenticated;
+-- Coordinate final publication with any in-flight official submission.
+CREATE OR REPLACE FUNCTION public.dpl38_submit(p_day integer,p_token uuid,p_answers integer[]) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$ DECLARE s integer; BEGIN PERFORM pg_advisory_xact_lock_shared(43038); IF NOT EXISTS (SELECT 1 FROM public.dpl38_rounds r WHERE r.day=p_day AND r.opens_at<=clock_timestamp() AND r.closes_at>clock_timestamp() AND r.day=extract(day from clock_timestamp() AT TIME ZONE 'Asia/Kolkata') AND to_char(clock_timestamp() AT TIME ZONE 'Asia/Kolkata','YYYY-MM')='2026-12') THEN RAISE EXCEPTION 'Quiz closed'; END IF; IF array_ndims(p_answers) IS DISTINCT FROM 1 OR array_length(p_answers,1) IS DISTINCT FROM 10 OR array_lower(p_answers,1) IS DISTINCT FROM 1 OR EXISTS(SELECT 1 FROM unnest(p_answers) a WHERE a IS NULL OR a NOT BETWEEN 0 AND 3) THEN RAISE EXCEPTION 'Invalid answers'; END IF; SELECT 10*count(*) INTO s FROM public.dpl38_rounds r CROSS JOIN LATERAL jsonb_array_elements(r.questions) WITH ORDINALITY AS x(q,i) WHERE r.day=p_day AND (q->>'correct')::integer=p_answers[i::integer]; UPDATE public.dpl38_attempts SET score=s,submitted_at=clock_timestamp() WHERE day=p_day AND token=p_token AND submitted_at IS NULL; IF NOT FOUND AND NOT EXISTS(SELECT 1 FROM public.dpl38_attempts WHERE day=p_day AND token=p_token AND submitted_at IS NOT NULL) THEN RAISE EXCEPTION 'Start first'; END IF; END $$;
+REVOKE ALL ON FUNCTION public.dpl38_submit(integer,uuid,integer[]) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.dpl38_submit(integer,uuid,integer[]) TO anon,authenticated;
+CREATE TABLE IF NOT EXISTS public.dpl43_quiz_award (
+ id boolean PRIMARY KEY DEFAULT true CHECK(id), winners jsonb NOT NULL,
+ published_at timestamptz NOT NULL, expires_at timestamptz NOT NULL
+);
+ALTER TABLE public.dpl43_quiz_award ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.dpl43_quiz_award FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION public.dpl43_award_candidates() RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+ WITH totals AS (SELECT p.token,p.nickname,sum(a.score)::int AS score,count(*) AS rounds,sum(extract(epoch FROM a.submitted_at-a.started_at)::integer)::bigint AS seconds FROM public.dpl38_attempts a JOIN public.dpl38_people p USING(token) WHERE a.submitted_at IS NOT NULL GROUP BY p.token,p.nickname), ranked AS (SELECT *,dense_rank() OVER(ORDER BY score DESC,rounds DESC,seconds ASC) AS rank FROM totals) SELECT coalesce(jsonb_agg(jsonb_build_object('name',nickname,'score',score) ORDER BY nickname,token),'[]'::jsonb) FROM ranked WHERE rank=1
+$$;
+CREATE OR REPLACE FUNCTION public.dpl43_award_control(p_action text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE w jsonb; result jsonb;
+BEGIN
+ IF NOT coalesce(public.is_admin(),false) THEN RAISE EXCEPTION 'Admin required'; END IF;
+ PERFORM pg_advisory_xact_lock(43043);
+ IF p_action IN ('preview','publish') THEN
+  PERFORM pg_advisory_xact_lock(43038);
+  IF (SELECT count(*) FROM public.dpl38_rounds WHERE day BETWEEN 18 AND 20 AND opens_at IS NOT NULL AND closes_at<=clock_timestamp())<>3 THEN RAISE EXCEPTION 'All three official rounds must finish first'; END IF;
+  w:=public.dpl43_award_candidates();
+  IF jsonb_array_length(w)=0 THEN RAISE EXCEPTION 'No official submissions'; END IF;
+  IF p_action='preview' THEN RETURN w; END IF;
+  IF EXISTS (SELECT 1 FROM public.dpl43_quiz_award WHERE id=true AND expires_at>clock_timestamp()) THEN RAISE EXCEPTION 'Announcement already active'; END IF;
+  INSERT INTO public.dpl43_quiz_award(id,winners,published_at,expires_at) VALUES(true,w,clock_timestamp(),clock_timestamp()+interval '5 minutes') ON CONFLICT(id) DO UPDATE SET winners=excluded.winners,published_at=excluded.published_at,expires_at=excluded.expires_at;
+ ELSIF p_action='stop' THEN UPDATE public.dpl43_quiz_award SET expires_at=least(expires_at,clock_timestamp()) WHERE id=true;
+ ELSIF p_action<>'status' THEN RAISE EXCEPTION 'Unknown action'; END IF;
+ SELECT to_jsonb(a) INTO result FROM public.dpl43_quiz_award a WHERE id=true;
+ RETURN result;
+END $$;
+CREATE OR REPLACE FUNCTION public.dpl43_award_active() RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,public AS $$ SELECT jsonb_build_object('winners',winners,'published_at',published_at,'remaining_ms',greatest(0,floor(extract(epoch FROM expires_at-clock_timestamp())*1000))) FROM public.dpl43_quiz_award WHERE id=true AND expires_at>clock_timestamp() $$;
+REVOKE ALL ON FUNCTION public.dpl43_award_candidates(),public.dpl43_award_control(text),public.dpl43_award_active() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.dpl43_award_control(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.dpl43_award_active() TO anon,authenticated;
+-- Public read-only ranking computed from completed official match statistics.
+CREATE OR REPLACE FUNCTION public.dpl43_mvp_rank(p_player uuid,p_tournament uuid) RETURNS bigint LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+ WITH valid AS (SELECT i.id FROM public.innings i JOIN public.matches m ON m.id=i.match_id WHERE m.tournament_id=p_tournament AND m.status='completed'), points AS (SELECT b.player_id AS pid,coalesce(b.runs,0)::bigint AS points FROM public.batting b JOIN valid v ON v.id=b.innings_id WHERE b.player_id IS NOT NULL UNION ALL SELECT w.bowler_id,25::bigint*coalesce(w.wickets,0) FROM public.bowling w JOIN valid v ON v.id=w.innings_id WHERE w.bowler_id IS NOT NULL), totals AS (SELECT pid,sum(points) AS score FROM points GROUP BY pid HAVING sum(points)>0), ranks AS (SELECT pid,rank() OVER(ORDER BY score DESC) AS pos FROM totals) SELECT pos FROM ranks WHERE pid=p_player
+$$;
+REVOKE ALL ON FUNCTION public.dpl43_mvp_rank(uuid,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.dpl43_mvp_rank(uuid,uuid) TO anon,authenticated;
+COMMIT;

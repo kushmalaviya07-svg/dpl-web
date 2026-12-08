@@ -1,3 +1,4 @@
+import { PlayerReplacement } from "./PlayerReplacement";
 import React, { useEffect, useRef, useState } from "react";
 import { supabase } from "../../hooks/useSupabase";
 import { RefreshCw, Upload, X } from "lucide-react";
@@ -260,6 +261,7 @@ export const TeamsEditor: React.FC = () => {
           );
         })}
       </div>
+      <PlayerReplacement />
     </div>
   );
 };

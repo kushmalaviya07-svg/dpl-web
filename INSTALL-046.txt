@@ -1,0 +1,48 @@
+DPL UPDATE 046 — MOBILE EXPERIENCE
+==================================
+Apply over your current working DPL-LIVE-FINAL project (044/045 or later).
+This is a small source patch, not a replacement repository. Back up first.
+NO SQL / NO MIGRATION / NO DATABASE RESET / NO NEW NPM PACKAGES.
+
+1. Extract the ZIP. Copy the included src and public folders AND index.html
+   into the project root, merging folders and replacing matching files only.
+   Do not delete any existing files. Only src/main.tsx and index.html are
+   existing files changed by this update; other files are additions.
+   If you have locally customized those two files, merge the manifest/meta
+   tags and MobileExperience import/component instead of replacing them.
+2. In the existing project terminal run: npm run build
+3. If successful, run:
+   git add index.html src/main.tsx src/components/pwa public/manifest.webmanifest public/sw.js public/pwa
+   git commit -m "DPL 046 Mobile Experience PWA"
+   git push origin main
+4. Allow Cloudflare Pages to deploy. Open the HTTPS website and refresh.
+   Verify /manifest.webmanifest, /sw.js and /pwa/icon-192.png return the actual
+   files, not the SPA index. Service worker is enabled only in production.
+5. Android: open homepage in Chrome, tap Install app, confirm native prompt
+   if available. If no prompt, use Chrome menu > Install app / Add to Home screen.
+   iPhone: Safari > Share > Add to Home Screen > Add (or use homepage guide).
+   Desktop: Chrome or Edge install option if supported.
+6. Launch from home screen; verify DPL icon, splash, bottom nav, existing
+   teams, auction history, live scores, and admin login. Test without editing
+   real completed auction results. Switch airplane mode on and reload a public
+   route: offline screen (not stale score) should appear. Reconnect and retry.
+
+SAFETY / DESIGN
+- No Supabase changes, scoring changes, auction changes, or registration changes.
+- Service worker caches only four branded icons and a static offline message.
+  All application HTML is network-first with offline-message fallback on public
+  navigation; scripts, API calls and admin/projector/OBS are not cached by it.
+- Existing browser welcome is unchanged. Standalone launches use a short
+  black/gold DPL splash instead, honoring reduced motion and existing motion setting.
+- Existing mobile navigation enhanced in installed mode; fallback navigation on
+  public routes without it. No extra UI on admin/projector/OBS routes.
+- Install banner appears on homepage; dismissing hides it for that browser session.
+- iOS installation is manual. Browser/platform controls native launch splash.
+- No push notifications or APK included. Live scoring requires connectivity.
+
+VALIDATION
+Full reconstructed 045 TypeScript check passed. Manifest JSON, service worker
+syntax and simulated fetch routing passed. Production bundling could not run in
+this Linux environment because archived node_modules lack the Linux Rolldown
+native binding; run npm run build on your original Windows project before push.
+Real Android/iPhone installation and live deployment were not tested here.
