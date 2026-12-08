@@ -7,12 +7,14 @@ import './elite.css';
 import "./arena.css";
 import "./next-era.css";
 import { MotionDirector } from './components/MotionDirector';
+import { MobileExperience } from './components/pwa/MobileExperience';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <BrowserRouter>
       <MotionDirector />
       <App />
+      <MobileExperience />
     </BrowserRouter>
   </React.StrictMode>
 );
