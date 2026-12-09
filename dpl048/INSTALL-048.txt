@@ -1,0 +1,28 @@
+DPL UPDATE 048 — COMPULSORY 10-BOWLER ROTATION
+
+RULE IMPLEMENTED
+- Innings overs 1–10: each of the 10 playing players must bowl exactly one first over before anyone can bowl a second.
+- Over 11: any of those 10 players except the bowler who delivered over 10.
+- Over 12: any of those 10 players except the bowler who delivered over 11. The over-10 bowler IS eligible for over 12.
+- Overs 11 and 12 are therefore bowled by two different players.
+- Server-side RPC validation enforces the rule; UI eligibility reflects it.
+
+INSTALLATION
+1. Back up the current project and database first.
+2. In Supabase SQL Editor, run migrations/048_compulsory_ten_bowlers.sql.
+3. Copy src/components/admin/LiveScoring.tsx into the matching path in the current DPL project.
+4. Run npm run build and resolve any project-specific build errors before deployment.
+5. Deploy the updated website. Refresh the installed PWA after deployment.
+
+NO DATA RESET. NO EXISTING AUCTION, PLAYER, MATCH, OR RESULT ROWS ARE UPDATED.
+
+IMPORTANT
+The current app stores the playing roster in match_teams.playing_9 (legacy column name), while the scoring engine supports 10 playing players. This migration validates that the bowling side has exactly 10 entries in that roster. Confirm the match's selected playing roster has 10 players before starting each innings.
+
+TEST PLAN (use a dummy/test match, not a live official match)
+- Over 1–10: selecting a bowler already used in an earlier over must fail.
+- After over 10: over-10 bowler must be unavailable for over 11.
+- Over 11: choose a player from overs 1–9.
+- After over 11: that over-11 bowler must be unavailable for over 12.
+- Over 12: over-10 bowler must be selectable; any other earlier bowler who is not the over-11 bowler is also selectable.
+- Verify exactly two players have 2 overs and the other eight have 1 over.

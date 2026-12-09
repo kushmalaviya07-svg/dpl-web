@@ -1,0 +1,471 @@
+import {Connection} from '../028/Connection';
+import React, { useState, useCallback } from "react";
+import { Undo2, Flag, RefreshCw, ArrowLeftRight } from "lucide-react";
+import { supabase } from "../../hooks/useSupabase";
+import { useMatchState } from "../../hooks/useMatchState";
+import { formatOvers, calculateCRR, calculateRRR } from "../../engine/scoringEngine";
+import { PlayerSelectDialog, SelectablePlayer } from "./PlayerSelectDialog";
+import { teamAccent } from "../teamContrast";
+import { OpenersDialog } from "./OpenersDialog";
+
+interface LiveScoringProps {
+  matchId: string;
+}
+
+type Dialog =
+  | { kind: "next_batter" }
+  | { kind: "next_bowler" }
+  | { kind: "openers" }
+  | { kind: "run_out" }
+  | null;
+
+// Admin live scoring — every player is selected manually, never auto-derived.
+// Refresh restores striker/non-striker/bowler from the server (innings row).
+// Selection states block scoring until resolved (server-side guard too).
+export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
+  const snapshot = useMatchState(matchId);
+  const [pending, setPending] = useState(false);
+  const [lastError, setLastError] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [creaseNames,setCreaseNames]=useState<Record<string,string>>({});
+  const [eligible, setEligible] = useState<SelectablePlayer[]>([]);
+  const [fielders,setFielders]=useState<SelectablePlayer[]>([]);
+  const [dismissed,setDismissed]=useState("");
+  const [fielder,setFielder]=useState("");
+  const [runOutRuns,setRunOutRuns]=useState(0);
+  const [openersBatters, setOpenersBatters] = useState<SelectablePlayer[]>([]);
+  const [openersBowlers, setOpenersBowlers] = useState<SelectablePlayer[]>([]);
+  const [teams, setTeams] = useState<{ id: string; short_name: string; full_name: string; accent_color: string; logo_url: string | null }[]>([]);
+
+  const [oversLimit,setOversLimit] = useState(12);
+  const innings = snapshot.innings[snapshot.innings.length - 1];
+  const match = snapshot.match;
+
+  React.useEffect(() => { if(match?.tournament_id) supabase.from("tournaments").select("overs_per_innings").eq("id",match.tournament_id).single().then(({data})=>{if(data) setOversLimit(data.overs_per_innings);}); },[match?.tournament_id]);
+  const battingTeam = teams.find((t) => t.id === innings?.batting_team_id);
+  const accent = teamAccent(battingTeam?.short_name, battingTeam?.accent_color);
+
+  // --- load teams + helpers -------------------------------------------------
+  React.useEffect(() => {
+    supabase.from("teams").select("id, short_name, full_name, accent_color, logo_url").then(({ data }) => setTeams(data || []));
+  }, []);
+
+  const loadEligibleBatters = useCallback(async () => {
+    const { data, error } = await supabase.rpc("rpc_get_eligible_batters", { p_innings_id: innings.id });
+    if (error) setLastError("Could not load batters: " + error.message);
+    setEligible((data as SelectablePlayer[]) || []);
+  }, [innings?.id]);
+
+  const loadEligibleBowlers = useCallback(async () => {
+    const { data, error } = await supabase.rpc("rpc_get_eligible_bowlers", { p_innings_id: innings.id });
+    if (error) setLastError("Could not load bowlers: " + error.message);
+    setEligible((data as SelectablePlayer[]) || []);
+  }, [innings?.id]);
+
+  // --- derived match state ---------------------------------------------------
+  const overs = formatOvers(innings?.legal_balls ?? 0);
+  const crr = calculateCRR(innings?.total_runs ?? 0, innings?.legal_balls ?? 0);
+  const target = innings?.target ?? null;
+  const runsRequired = target ? Math.max(0, target - (innings?.total_runs ?? 0)) : 0;
+  const ballsRemaining = oversLimit * 6 - (innings?.legal_balls ?? 0);
+  const nextBowlingOver = Math.floor((innings?.legal_balls ?? 0) / 6) + 1;
+  const rrr = calculateRRR(runsRequired, ballsRemaining);
+
+  const striker = innings?.striker_id;
+  const nonStriker = innings?.non_striker_id;
+  const bowler = innings?.current_bowler_id;
+
+  React.useEffect(()=>{const ids=[striker,nonStriker,bowler].filter(Boolean);if(!ids.length)return;let active=true;supabase.from('players').select('id,full_name').in('id',ids).then(({data})=>{if(active&&data)setCreaseNames(old=>({...old,...Object.fromEntries(data.map(p=>[p.id,p.full_name]))}));});return()=>{active=false};},[striker,nonStriker,bowler]);
+  // SELECTION PENDING: scoring must wait for manual player selection
+  const needsOpeners = !!match && match.status === "live" && (snapshot.innings.length === 0 || (snapshot.innings.length === 1 && !!innings?.completed_at));
+  const needsNextBatter =
+    !!innings && innings.completed_at == null && (striker === null || nonStriker === null);
+  const overJustCompleted =
+    !!innings && innings.completed_at == null && (innings.legal_balls ?? 0) > 0 && (innings.legal_balls % 6 === 0) && snapshot.ballByBall.some(b=>b.innings_id===innings.id && b.over_number===innings.legal_balls/6 && b.bowler_id===bowler && !["wide","no_ball","strike_swap"].includes(b.event_type));
+  // Bowler persists across the over boundary; after each over the admin gets a
+  // "Select Next Bowler" prompt (never auto-selected). rpc_select_next_bowler
+  // enforces no-consecutive-overs and the per-bowler limit server-side.
+
+  const prompted=React.useRef('');
+  React.useEffect(()=>{
+    if(!innings||needsOpeners||innings.completed_at||match?.status!=='live'){prompted.current='';return;}
+    const kind=needsNextBatter?'next_batter':overJustCompleted?'next_bowler':null;
+    if(!kind){prompted.current='';return;}
+    const key=innings.id+':'+innings.legal_balls+':'+innings.wickets_fall+':'+kind;
+    if(prompted.current===key)return;
+    prompted.current=key;
+    let active=true;
+    const load=kind==='next_batter'?loadEligibleBatters:loadEligibleBowlers;
+    void load().then(()=>{if(active)setDialog({kind});});
+    return()=>{active=false};
+  },[needsNextBatter,overJustCompleted,needsOpeners,innings?.id,innings?.legal_balls,innings?.wickets_fall,innings?.completed_at,match?.status,loadEligibleBatters,loadEligibleBowlers]);
+  const selectionBlocked = match?.status!=="live" || needsOpeners || needsNextBatter || overJustCompleted || !innings || !!innings.completed_at;
+
+  // --- actions ----------------------------------------------------------------
+  const scoreEvent = async (eventType: string, runs: number, extra: Record<string, unknown> = {}) => {
+    if (pending || selectionBlocked || !innings) return;
+    setPending(true);
+    setLastError(null);
+    const idempotencyKey = crypto.randomUUID();
+    try {
+      const { error } = await supabase.rpc("rpc_score_event", {
+        p_innings_id: innings.id,
+        p_over_number: Math.floor((innings.legal_balls ?? 0) / 6) + 1,
+        p_ball_number: ((innings.legal_balls ?? 0) % 6) + 1,
+        p_batsman_id: striker,
+        p_non_striker_id: nonStriker,
+        p_bowler_id: bowler,
+        p_runs_scored: { legal_balls: runs, extras: 0 },
+        p_batsman_scored_runs: runs,
+        p_event_type: eventType,
+        p_idempotency_key: idempotencyKey,
+        ...extra,
+      });
+      if (error) throw error;
+    } catch (err) {
+      setLastError("Save failed — the action was NOT recorded. " + (err as Error).message);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const gullyChance = async () => {
+    if (pending || selectionBlocked || !innings) return;
+    setPending(true);
+    setLastError(null);
+    try {
+      const { error } = await supabase.rpc("rpc_record_gully_chance", {
+        p_innings_id: innings.id,
+        p_batter_id: striker,
+        p_idempotency_key: crypto.randomUUID(),
+      });
+      if (error) throw error;
+    } catch (err) {
+      setLastError("Gully chance not recorded. " + (err as Error).message);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const swapStrike = async () => {
+    if (pending || selectionBlocked || !innings) return;
+    setPending(true);
+    setLastError(null);
+    try {
+      const { error } = await supabase.rpc("rpc_swap_strike", { p_innings_id: innings.id });
+      if (error) throw error;
+    } catch (err) {
+      setLastError("Swap failed. " + (err as Error).message);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const undoLast = async () => {
+    if (pending) return;
+    if (!window.confirm("Undo the most recent scoring event?")) return;
+    setPending(true);
+    setLastError(null);
+    try {
+      const { error } = await supabase.rpc("rpc_undo_full", { p_match_id: matchId });
+      if (error) throw error;
+    } catch (err) {
+      setLastError("Undo failed: " + (err as Error).message);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  // --- dialog confirm handlers -------------------------------------------------
+  const confirmNextBatter = async (ids: string[]) => {
+    if (!innings || ids.length === 0) return;
+    setPending(true);
+    try {
+      // New batter takes the empty crease slot; if both empty (new innings) first pick = striker
+      const asStriker = striker === null;
+      const { error } = await supabase.rpc("rpc_select_next_batter", {
+        p_innings_id: innings.id,
+        p_batter_id: ids[0],
+        p_as_striker: asStriker,
+      });
+      if (error) throw error;
+      setDialog(null);
+    } catch (err) {
+      setLastError("Selection failed: " + (err as Error).message);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const confirmNextBowler = async (ids: string[]) => {
+    if (!innings || ids.length === 0) return;
+    setPending(true);
+    try {
+      const { error } = await supabase.rpc("rpc_select_next_bowler", {
+        p_innings_id: innings.id,
+        p_bowler_id: ids[0],
+      });
+      if (error) throw error;
+      setDialog(null);
+    } catch (err) {
+      setLastError("Selection failed: " + (err as Error).message);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const confirmOpeners = async (ids: string[]) => {
+    if (!match || ids.length < 3) return;
+    setPending(true);
+    try {
+      const { error } = await supabase.rpc("rpc_set_openers", {
+        p_match_id: matchId,
+        p_striker: ids[0],
+        p_non_striker: ids[1],
+        p_bowler: ids[2],
+      });
+      if(error) throw error;
+      setDialog(null);
+    } catch (err) {
+      setLastError("Could not set openers: " + (err as Error).message);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const openRunOut=async()=>{
+    if(!innings||selectionBlocked||pending)return;
+    const {data:mt,error}=await supabase.from('match_teams').select('playing_9').eq('match_id',matchId).eq('team_id',innings.bowling_team_id).single();
+    if(error){setLastError(error.message);return;}
+    const {data,error:pe}=await supabase.from('players').select('id,full_name,initials,photo_url,role').in('id',mt.playing_9||[]);
+    if(pe){setLastError(pe.message);return;}
+    setFielders((data||[]).map(p=>({...p,player_id:p.id})));setDismissed(striker||'');setFielder('');setRunOutRuns(0);setDialog({kind:'run_out'});
+  };
+
+  if (!match) {
+    return <div className="text-center text-white/50 py-12">Loading match state…</div>;
+  }
+
+  const playerName = (id: string | null) =>
+    id ? eligible.find((p) => p.player_id === id)?.full_name : null;
+
+  // for names at the crease, resolve from eligible list or squad cache
+  const batterFigures=(id:string)=>{const b=snapshot.batting.find(x=>x.innings_id===innings?.id&&x.player_id===id);return `${b?.runs??0} runs (${b?.balls??0} balls)`;};
+  const bowlerFigures=snapshot.bowling.find(x=>x.innings_id===innings?.id&&x.bowler_id===bowler);
+  const creaseName = (id: string | null) => {
+    if (!id) return null;
+    if(creaseNames[id]) return creaseNames[id];
+    const fromEligible = eligible.find((p) => p.player_id === id);
+    if (fromEligible) return fromEligible.full_name;
+    return id ? "…" : null;
+  };
+
+  return (
+    <div className="max-w-lg mx-auto pb-24"><div className="mb-3 flex justify-between items-center"><Connection/><span className="text-xs text-white/60">{snapshot.lastSynced?`Synced ${new Date(snapshot.lastSynced).toLocaleTimeString()}`:"Awaiting sync"}</span></div>
+      {/* ============ SELECTION GATES (block scoring) ============ */}
+      {needsOpeners && (
+        <div className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-5 mb-4">
+          <h3 className="font-display font-bold text-amber-300 mb-1">Select opening players</h3>
+          <p className="text-white/50 text-sm mb-4">
+            Choose the opening striker, non-striker and opening bowler manually. Scoring is locked until done.
+          </p>
+          <button
+            onClick={async () => {
+              const {data: mt,error} = await supabase.from("match_teams").select("team_id,playing_9").eq("match_id",matchId);
+              if(error || !mt || mt.length!==2){setLastError(error?.message || "Match teams missing");return;}
+              const battingId=innings?.completed_at ? innings.bowling_team_id : match.toss_decision==="bat_first" ? match.toss_winner : mt.find(t=>t.team_id!==match.toss_winner)?.team_id;
+              const load=async(ids:string[])=>{const {data,error}=await supabase.from("players").select("id,full_name,initials,photo_url,role").in("id",ids);if(error)throw error;return (data||[]).map(p=>({...p,player_id:p.id}));};
+              try {setOpenersBatters(await load(mt.find(t=>t.team_id===battingId)?.playing_9 || []));setOpenersBowlers(await load(mt.find(t=>t.team_id!==battingId)?.playing_9 || []));} catch(e){setLastError(String(e));return;}
+              setDialog({ kind: "openers" });
+            }}
+            className="w-full py-3 rounded-xl bg-amber-400 text-black font-display font-bold active:scale-[0.98]"
+          >
+            SELECT OPENERS & BOWLER
+          </button>
+        </div>
+      )}
+
+      {needsNextBatter && (
+        <div className="bg-red-500/10 border border-red-500/40 rounded-2xl p-5 mb-4">
+          <h3 className="font-display font-bold text-red-300 mb-1">Next batter required</h3>
+          <p className="text-white/50 text-sm mb-4">A wicket fell. Select the next batter — scoring is locked until you do.</p>
+          <button
+            onClick={async () => { await loadEligibleBatters(); setDialog({ kind: "next_batter" }); }}
+            className="w-full py-3 rounded-xl bg-red-400 text-black font-display font-bold active:scale-[0.98]"
+          >
+            SELECT NEXT BATTER
+          </button>
+        </div>
+      )}
+
+      {/* Over complete: prompt for next bowler (never auto-selected) */}
+      {overJustCompleted && !needsNextBatter && (
+        <div className="bg-blue-500/10 border border-blue-500/40 rounded-2xl p-5 mb-4">
+          <h3 className="font-display font-bold text-blue-300 mb-1">Over complete</h3>
+          <p className="text-white/50 text-sm mb-4">Bowling rule: overs 1–10 must be bowled by 10 different players. For overs 11–12, choose two different players from those 10. The over-10 bowler cannot bowl over 11, but may bowl over 12.</p>
+          <button
+            onClick={async () => { await loadEligibleBowlers(); setDialog({ kind: "next_bowler" }); }}
+            className="w-full py-3 rounded-xl bg-blue-400 text-black font-display font-bold active:scale-[0.98]"
+          >
+            SELECT NEXT BOWLER
+          </button>
+        </div>
+      )}
+
+      {innings?.completed_at && snapshot.innings.length===2 && <div className="p-4 mb-4 border border-lime-300 rounded-xl text-lime-300"><strong>{match.status==='completed'?match.result||'Match completed': 'Both innings complete'}</strong>{match.status==='completed'&&<a className="block underline mt-2" href="/admin/control">Review Player of the Match ↗</a>}{match.status==='live'&&<button className="w-full mt-3 py-3 rounded-xl bg-lime-300 text-black font-bold" disabled={pending} onClick={async()=>{if(pending)return;setPending(true);setLastError(null);try{const {error}=await supabase.rpc('rpc_finish_match',{p_match_id:matchId});if(error)throw error;}catch(e:any){setLastError(e.message||String(e));}finally{setPending(false);}}}>FINISH MATCH · PUBLISH RESULT</button>}</div>}
+      {/* ============ SCOREBOARD ============ */}
+      <div className="bg-graphite/80 border border-white/10 rounded-2xl p-4 mb-4">
+        <div className="flex justify-between items-center mb-3">
+          <div>
+            <div className="text-3xl font-display font-bold text-white">
+              {innings?.total_runs ?? 0}/{innings?.wickets_fall ?? 0}
+            </div>
+            <div className="text-white/50 text-sm">{overs} overs · CRR {crr.toFixed(2)}</div>
+          </div>
+          {target != null && !innings?.completed_at && match.status==='live' && (
+            <div className="text-right">
+              <div className="text-white/40 text-xs">TARGET {target}</div>
+              <div className="text-white/50 text-sm">Need {runsRequired} from {ballsRemaining}</div>
+              <div className="text-white/50 text-sm">RRR {rrr.toFixed(2)}</div>
+            </div>
+          )}
+        </div>
+        {target != null && !innings?.completed_at && match.status==='live' && (
+          <div className="bg-ember/10 border border-ember/30 rounded-lg p-2 text-center font-display font-bold text-ember">
+            NEED {runsRequired} RUNS FROM {ballsRemaining} BALLS
+          </div>
+        )}
+      </div>
+
+      {/* Current players */}
+      <div className="bg-graphite/50 border border-white/10 rounded-xl p-3 mb-4 grid grid-cols-2 gap-2 text-sm">
+        <div>
+          <div className="text-white/40 text-xs">STRIKER</div>
+          <div className="text-white font-medium">{creaseName(striker) || "— select —"}</div>{striker&&<p className="text-white/60">{batterFigures(striker)}</p>}
+        </div>
+        <div>
+          <div className="text-white/40 text-xs">NON-STRIKER</div>
+          <div className="text-white font-medium">{creaseName(nonStriker) || "— select —"}</div>{nonStriker&&<p className="text-white/60">{batterFigures(nonStriker)}</p>}
+        </div>
+        <div className="col-span-2">
+          <div className="text-white/40 text-xs">BOWLER</div>
+          <div className="text-white font-medium">{creaseName(bowler) || "— select —"}</div>{bowler&&<p className="text-white/60">{formatOvers(bowlerFigures?.legal_balls??0)} overs · {bowlerFigures?.runs_conceded??0} runs · {bowlerFigures?.wickets??0} wickets</p>}
+        </div>
+      </div>
+
+      {/* ============ RUN BUTTONS ============ */}
+      <div className="grid grid-cols-3 gap-3 mb-4">
+        {[0, 1, 2, 3, 4, 6].map((runs) => (
+          <button
+            key={runs}
+            onClick={() => scoreEvent(({0:"dot",1:"one",2:"two",3:"three",4:"four",6:"six"} as Record<number,string>)[runs], runs)}
+            disabled={pending || selectionBlocked}
+            className={`py-8 rounded-2xl font-display font-bold text-3xl transition-all active:scale-95 ${
+              runs === 4 ? "bg-amber-500/20 text-amber-300 border-2 border-amber-500/50"
+              : runs === 6 ? "bg-ember/20 text-ember border-2 border-ember/50"
+              : "bg-white/5 text-white border border-white/10"
+            } ${pending || selectionBlocked ? "opacity-50 pointer-events-none" : ""}`}
+          >
+            {runs}
+          </button>
+        ))}
+      </div>
+
+      {/* ============ WICKETS ============ */}
+      <div className="grid grid-cols-2 gap-2 mb-2">
+        <button onClick={() => scoreEvent("wicket", 0, { p_dismissal_flag: true, p_dismissal_type: "simple_out" })} disabled={pending || selectionBlocked}
+          className="py-5 rounded-xl bg-red-500/10 text-red-300 border border-red-500/30 font-semibold">SIMPLE OUT</button>
+        <button onClick={()=>void openRunOut()} disabled={pending || selectionBlocked}
+          className="py-5 rounded-xl bg-orange-500/10 text-orange-300 border border-orange-500/30 font-semibold">RUN OUT</button>
+      </div>
+      <div className="grid grid-cols-4 gap-2 mb-4">
+        <button onClick={() => scoreEvent("wide", 1, { p_runs_scored: { legal_balls: 0, extras: 1 } })} disabled={pending || selectionBlocked}
+          className="py-3 rounded-xl bg-blue-500/10 text-blue-300 border border-blue-500/30 text-sm font-semibold">WIDE</button>
+        <button onClick={() => scoreEvent("no_ball", 1, { p_runs_scored: { legal_balls: 0, extras: 1 } })} disabled={pending || selectionBlocked}
+          className="py-3 rounded-xl bg-purple-500/10 text-purple-300 border border-purple-500/30 text-sm font-semibold">NO BALL</button>
+        <button onClick={() => scoreEvent("bye", 1, { p_runs_scored: { legal_balls: 0, extras: 1 } })} disabled={pending || selectionBlocked}
+          className="py-3 rounded-xl bg-teal-500/10 text-teal-300 border border-teal-500/30 text-sm font-semibold">BYE</button>
+        <button onClick={() => scoreEvent("leg_bye", 1, { p_runs_scored: { legal_balls: 0, extras: 1 } })} disabled={pending || selectionBlocked}
+          className="py-3 rounded-xl bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 text-sm font-semibold">L.BYE</button>
+      </div>
+
+      {/* ============ GULLY + SWAP + SUB ============ */}
+      <div className="grid grid-cols-2 gap-2 mb-2">
+        <button onClick={gullyChance} disabled={pending || selectionBlocked}
+          className="py-4 rounded-xl bg-yellow-500/10 text-yellow-300 border border-yellow-500/40 font-semibold">
+          GULLY LIFE
+        </button>
+        <button onClick={swapStrike} disabled={pending || selectionBlocked}
+          className="py-4 rounded-xl bg-white/10 text-white border border-white/20 font-semibold flex items-center justify-center gap-2">
+          <ArrowLeftRight className="h-4 w-4" /> SWAP STRIKE
+        </button>
+      </div>
+      {/* ============ UNDO / CONTROL ============ */}
+      <div className="grid grid-cols-2 gap-2">
+        <button onClick={undoLast} disabled={pending}
+          className="py-4 rounded-xl bg-white/5 text-white border border-white/10 font-semibold flex items-center justify-center gap-2">
+          <Undo2 className="h-5 w-5" /> UNDO
+        </button>
+        <button disabled={pending}
+          className="py-4 rounded-xl bg-white/5 text-white border border-white/10 font-semibold flex items-center justify-center gap-2">
+          <Flag className="h-5 w-5" /> END INNINGS
+        </button>
+      </div>
+
+      {/* sync */}
+      <div className="text-center text-white/30 text-xs mt-3">
+        {snapshot.connectionStatus === "connected" ? "● Live sync" :
+         snapshot.connectionStatus === "reconnecting" ? "◐ Reconnecting…" : "○ Offline"}
+        {snapshot.lastSynced && ` · Synced ${new Date(snapshot.lastSynced).toLocaleTimeString()}`}
+      </div>
+
+      {/* ============ PENDING / ERROR ============ */}
+      {pending && (
+        <div className="fixed bottom-4 left-4 right-4 max-w-lg mx-auto text-center py-2 bg-ember/20 border border-ember/40 rounded-lg text-ember text-sm flex items-center justify-center gap-2">
+          <RefreshCw className="h-4 w-4 animate-spin" /> Saving…
+        </div>
+      )}
+      {!pending && lastError && (
+        <div className="fixed bottom-4 left-4 right-4 max-w-lg mx-auto text-center py-2 bg-red-500/20 border border-red-500/40 rounded-lg text-red-300 text-sm">
+          {lastError}
+        </div>
+      )}
+
+      {/* ============ DIALOGS ============ */}
+      {/* Next batter */}
+      <PlayerSelectDialog
+        open={dialog?.kind === "next_batter"}
+        title="Select Next Batter"
+        subtitle="Only eligible remaining batters are selectable"
+        players={eligible}
+        accentColor={accent}
+        onConfirm={confirmNextBatter}
+        onClose={() => setDialog(null)}
+      />
+
+      {/* Next bowler */}
+      <PlayerSelectDialog
+        open={dialog?.kind === "next_bowler"}
+        title="Select Next Bowler"
+        subtitle={`Over ${nextBowlingOver}: ${nextBowlingOver <= 10 ? "Select a player who has not bowled yet" : nextBowlingOver === 11 ? "Select any previous bowler except the over-10 bowler" : "Select any previous bowler except the over-11 bowler; the over-10 bowler is allowed"}`}
+        players={eligible}
+        accentColor={teamAccent(teams.find((t) => t.id === innings?.bowling_team_id)?.short_name, teams.find((t) => t.id === innings?.bowling_team_id)?.accent_color)}
+        onConfirm={confirmNextBowler}
+        onClose={() => setDialog(null)}
+      />
+
+      {/* Openers: staged 3-step manual selection */}
+      <OpenersDialog
+        open={dialog?.kind === "openers"}
+        batters={openersBatters}
+        bowlers={openersBowlers}
+        battingAccent={accent}
+        bowlingAccent={teamAccent(teams.find((t) => t.id === innings?.bowling_team_id)?.short_name, teams.find((t) => t.id === innings?.bowling_team_id)?.accent_color)}
+        onConfirm={(striker, nonStriker, bowler) => confirmOpeners([striker, nonStriker, bowler])}
+        onClose={() => setDialog(null)}
+      />
+
+      {dialog?.kind==='run_out'&&<div className="fixed inset-0 z-[95] bg-black/80 flex items-center justify-center p-4"><div role="dialog" aria-modal="true" className="w-full max-w-md rounded-xl bg-[#18202d] p-5 space-y-4"><h2 className="text-xl font-bold text-white">Run out</h2><label className="block text-white">Dismissed batter<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={dismissed} onChange={e=>setDismissed(e.target.value)}>{[striker,nonStriker].filter(Boolean).map(id=><option key={id} value={id}>{creaseNames[id]||id} {id===striker?'(striker)':'(non-striker)'}</option>)}</select></label><label className="block text-white">Run out by<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={fielder} onChange={e=>setFielder(e.target.value)}><option value="">Choose fielder</option>{fielders.map(p=><option key={p.player_id} value={p.player_id}>{p.full_name}</option>)}</select></label><fieldset disabled={pending}><legend className="text-white mb-2">Completed runs before run out</legend><div className="grid grid-cols-4 gap-2">{[0,1,2,3].map(n=><button type="button" key={n} aria-pressed={runOutRuns===n} onClick={()=>setRunOutRuns(n)} className={`p-3 rounded border font-bold ${runOutRuns===n?'bg-orange-600 border-orange-300 text-white':'bg-white/10 border-white/20 text-white'}`}>{n}</button>)}</div></fieldset><p className="text-white/60 text-sm">{runOutRuns} completed runs + 1 wicket. Runs credited to the original striker.</p><div className="flex gap-3"><button className="bg-white/10 p-3 rounded" onClick={()=>setDialog(null)}>Cancel</button><button disabled={!fielder||!dismissed||pending||selectionBlocked} className="bg-orange-600 p-3 rounded disabled:opacity-40" onClick={()=>{setDialog(null);void scoreEvent('wicket',runOutRuns,{p_dismissal_type:'run_out',p_fielder_involved:fielder,p_runs_scored:{dismissed_player_id:dismissed}})}}>Confirm run out</button></div></div></div>}
+    </div>
+  );
+};

@@ -68,6 +68,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
   const target = innings?.target ?? null;
   const runsRequired = target ? Math.max(0, target - (innings?.total_runs ?? 0)) : 0;
   const ballsRemaining = oversLimit * 6 - (innings?.legal_balls ?? 0);
+  const nextBowlingOver = Math.floor((innings?.legal_balls ?? 0) / 6) + 1;
   const rrr = calculateRRR(runsRequired, ballsRemaining);
 
   const striker = innings?.striker_id;
@@ -301,7 +302,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
       {overJustCompleted && !needsNextBatter && (
         <div className="bg-blue-500/10 border border-blue-500/40 rounded-2xl p-5 mb-4">
           <h3 className="font-display font-bold text-blue-300 mb-1">Over complete</h3>
-          <p className="text-white/50 text-sm mb-4">Select the next bowler manually. The same bowler cannot bowl consecutive overs.</p>
+          <p className="text-white/50 text-sm mb-4">Bowling rule: overs 1–10 must be bowled by 10 different players. For overs 11–12, choose two different players from those 10. The over-10 bowler cannot bowl over 11, but may bowl over 12.</p>
           <button
             onClick={async () => { await loadEligibleBowlers(); setDialog({ kind: "next_bowler" }); }}
             className="w-full py-3 rounded-xl bg-blue-400 text-black font-display font-bold active:scale-[0.98]"
@@ -446,7 +447,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
       <PlayerSelectDialog
         open={dialog?.kind === "next_bowler"}
         title="Select Next Bowler"
-        subtitle="Same bowler cannot bowl consecutive overs"
+        subtitle={`Over ${nextBowlingOver}: ${nextBowlingOver <= 10 ? "Select a player who has not bowled yet" : nextBowlingOver === 11 ? "Select any previous bowler except the over-10 bowler" : "Select any previous bowler except the over-11 bowler; the over-10 bowler is allowed"}`}
         players={eligible}
         accentColor={teamAccent(teams.find((t) => t.id === innings?.bowling_team_id)?.short_name, teams.find((t) => t.id === innings?.bowling_team_id)?.accent_color)}
         onConfirm={confirmNextBowler}
