@@ -1,4 +1,3 @@
-import {FanAdmin036} from './Quiz036';
 import { Connection } from '../components/028/Connection';
 import React, { useState } from "react";
 import { useAuth } from "../hooks/useAuth";
@@ -27,7 +26,6 @@ const NAV = [
   { key: "stats", label: "Statistics", icon: Activity },
   { key: "exports", label: "Match Records / Exports", icon: FileDown },
   { key: "vfx", label: "VFX Preview Studio", icon: Wand2 },
-  { key: "fan", label: "Fan & Heritage", icon: Trophy },
   { key: "settings", label: "Settings", icon: Settings },
 ] as const;
 
@@ -130,7 +128,7 @@ export const AdminDashboard: React.FC = () => {
   return (
     <div className="min-h-screen bg-graphite text-white elite-admin">
       <header className="border-b border-white/10 px-4 py-3 flex items-center justify-between">
-        <div className="ne-admin-brand"><img src="/assets/images/broadcast/organizer.png" alt=""/><div><small>DEVADHIRAJ YUVA MANDAL</small><strong>DPL / COMMAND CENTRE</strong></div></div><a href="/admin/auction" className="px-3 py-2 bg-ember rounded">Auction Studio</a>
+        <div className="font-display font-bold">DPL LIVE / CONTROL ROOM</div><a href="/admin/auction" className="px-3 py-2 bg-ember rounded">Auction Studio</a>
         <div className="flex items-center gap-3"><Connection/><a href="/admin/control" className="text-sm text-lime-300">Control tools</a>
           <span className="text-white/40 text-sm hidden md:inline">{user.email}</span>
           <button onClick={() => signOut()} className="px-3 py-1.5 bg-white/5 rounded-lg text-sm flex items-center gap-1.5 hover:bg-white/10">
@@ -313,7 +311,6 @@ export const AdminDashboard: React.FC = () => {
 
           {active === "vfx" && <VFXPreviewStudio />}
 
-          {active === "fan" && <FanAdmin036/>}
           {active === "settings" && <SettingsPanel />}
         </main>
       </div>
@@ -364,12 +361,36 @@ const PointsTableAdmin: React.FC = () => {
 // ---- Settings: shows real locked tournament config ----
 const SettingsPanel: React.FC = () => {
   const [t, setT] = useState<any>(null);
+  const [resetPhrase, setResetPhrase] = useState("");
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetMessage, setResetMessage] = useState("");
+  const [resetError, setResetError] = useState(false);
   React.useEffect(() => {
     supabase.from("tournaments").select("*").limit(1).then(({ data }) => setT(data?.[0] || null));
   }, []);
+  const resetMatchScoring = async () => {
+    if (resetPhrase !== "RESET MATCH DATA") return;
+    const confirmed = window.confirm("FINAL WARNING: This permanently deletes all innings, ball-by-ball scoring, batting/bowling figures, substitutions and match results for ALL fixtures. Auction results, team squads, players and fixture schedule will remain. Continue?");
+    if (!confirmed) return;
+    setResetBusy(true);
+    setResetMessage("");
+    setResetError(false);
+    try {
+      const { data, error } = await supabase.rpc("rpc_reset_match_scoring_only");
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.message || "Reset was not confirmed by the database.");
+      setResetMessage(`Reset complete: ${data.matches_reset} fixtures returned to Upcoming; ${data.innings_deleted} innings and ${data.substitutions_deleted} substitutions deleted. Auction, squads and schedule preserved.`);
+      setResetPhrase("");
+    } catch (e) {
+      setResetError(true);
+      setResetMessage(e instanceof Error ? e.message : "Unable to reset match scoring.");
+    } finally {
+      setResetBusy(false);
+    }
+  };
   if (!t) return <div className="text-white/40 text-sm">Loading settings…</div>;
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl space-y-5">
       <h1 className="font-display text-2xl font-bold mb-4">Tournament Settings</h1>
       <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-2.5 text-sm">
         <div className="flex justify-between"><span className="text-white/40">Tournament</span><span className="text-white">{t.name}</span></div>
@@ -388,6 +409,24 @@ const SettingsPanel: React.FC = () => {
           Core rules are locked in the database for the season. Match timings are editable per fixture in Match Schedule.
         </p>
       </div>
+
+      <section className="rounded-2xl border border-red-500/40 bg-red-950/20 p-5 space-y-3">
+        <div>
+          <p className="text-red-300 text-xs font-bold tracking-widest uppercase">Danger zone</p>
+          <h2 className="text-white text-lg font-bold mt-1">Reset match scoring</h2>
+          <p className="text-white/65 text-sm mt-2">Returns every fixture to Upcoming so the tournament can start from the post-auction state.</p>
+        </div>
+        <div className="text-xs text-white/70 space-y-1">
+          <p className="text-green-300 font-semibold">Will be preserved: auction results and bids, team squads, player registrations, team identities, and fixture schedule.</p>
+          <p className="text-red-200">Will be permanently cleared: tosses, match lineups, innings, ball-by-ball events, batting/bowling figures, substitutions, results, Player of the Match and points-table totals.</p>
+        </div>
+        <label className="block text-xs text-white/70" htmlFor="dpl-reset-phrase">Type RESET MATCH DATA to enable the reset</label>
+        <input id="dpl-reset-phrase" value={resetPhrase} onChange={e => setResetPhrase(e.target.value)} autoComplete="off" className="w-full rounded-lg border border-white/20 bg-black/40 px-3 py-2 text-white" placeholder="RESET MATCH DATA" />
+        <button type="button" disabled={resetPhrase !== "RESET MATCH DATA" || resetBusy} onClick={resetMatchScoring} className="w-full rounded-lg bg-red-600 px-4 py-3 font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">
+          {resetBusy ? "Resetting match data…" : "Reset all match scoring"}
+        </button>
+        {resetMessage && <p role="status" className={`text-sm ${resetError ? "text-red-300" : "text-green-300"}`}>{resetMessage}</p>}
+      </section>
     </div>
   );
 };
