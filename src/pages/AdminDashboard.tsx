@@ -381,9 +381,19 @@ const SettingsPanel: React.FC = () => {
       if (!data?.success) throw new Error(data?.message || "Reset was not confirmed by the database.");
       setResetMessage(`Reset complete: ${data.matches_reset} fixtures returned to Upcoming; ${data.innings_deleted} innings and ${data.substitutions_deleted} substitutions deleted. Auction, squads and schedule preserved.`);
       setResetPhrase("");
-    } catch (e) {
+    } catch (e: any) {
+      // Supabase PostgrestError is a plain object in some client versions,
+      // so `e instanceof Error` can be false and hide the real database error.
+      console.error("[DPL reset match scoring] RPC failed:", e);
+      const message =
+        (typeof e?.message === "string" && e.message) ||
+        (typeof e?.details === "string" && e.details) ||
+        (typeof e?.hint === "string" && e.hint) ||
+        (typeof e === "string" && e) ||
+        "Unknown error. Open browser DevTools → Console for [DPL reset match scoring] details.";
+      const code = typeof e?.code === "string" ? ` (code: ${e.code})` : "";
       setResetError(true);
-      setResetMessage(e instanceof Error ? e.message : "Unable to reset match scoring.");
+      setResetMessage(`${message}${code}`);
     } finally {
       setResetBusy(false);
     }
