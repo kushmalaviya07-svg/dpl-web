@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Download, X, House, CalendarDays, Users, Trophy, Gavel } from 'lucide-react';
+import { Download, X, House, CalendarDays, Users, Trophy, ChartNoAxesColumn } from 'lucide-react';
 import './mobile046.css';
 
 interface InstallPrompt extends Event {
@@ -103,7 +103,7 @@ export function MobileExperience() {
       {isAppleMobile()?<p>Open this website in Safari. Tap <b>Share</b>, choose <b>Add to Home Screen</b>, then tap <b>Add</b>. If opened inside WhatsApp or Instagram, open in Safari first.</p>:<p>Open this website in Chrome or Edge. Open the browser menu and select <b>Install app</b> or <b>Add to Home screen</b>. On desktop, look for the install icon in the address bar. If you are in an in-app browser, open in Chrome first.</p>}
       <p className="dpl046-note">No download fee. Live scores require internet.</p><button className="dpl046-install-btn" onClick={()=>setGuide(false)}>Done</button>
     </dialog>}
-    {standalone && !hasNav && <nav className="dpl046-fallback-nav" aria-label="App navigation">{[{to:'/',name:'Home',Icon:House},{to:'/matches',name:'Matches',Icon:CalendarDays},{to:'/teams',name:'Teams',Icon:Users},{to:'/points',name:'Standings',Icon:Trophy},{to:'/auction',name:'Auction',Icon:Gavel}].map(({to,name,Icon})=><NavLink key={to} to={to} end={to==='/'}><Icon size={20}/>{name}</NavLink>)}</nav>}
+    {standalone && !hasNav && <nav className="dpl046-fallback-nav" aria-label="App navigation">{[{to:'/',name:'Home',Icon:House},{to:'/matches',name:'Matches',Icon:CalendarDays},{to:'/points',name:'Points Table',Icon:Trophy},{to:'/leaders',name:'Stats',Icon:ChartNoAxesColumn},{to:'/teams',name:'Teams',Icon:Users}].map(({to,name,Icon})=><NavLink key={to} to={to} end={to==='/'}><Icon size={20}/>{name}</NavLink>)}</nav>}
     {splash && <div className="dpl046-splash" aria-hidden="true"><div className="dpl046-splash-ring"/><div className="dpl046-splash-core"><img src="/pwa/icon-512.png" alt=""/><strong>DPL LIVE</strong><span>SEASON 02 · DEVJINAGAR</span><i/></div></div>}
   </>,document.body);
 }
