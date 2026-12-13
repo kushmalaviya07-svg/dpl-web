@@ -7,6 +7,7 @@ import { formatOvers, calculateCRR, calculateRRR } from "../../engine/scoringEng
 import { PlayerSelectDialog, SelectablePlayer } from "./PlayerSelectDialog";
 import { teamAccent } from "../teamContrast";
 import { OpenersDialog } from "./OpenersDialog";
+import { SoundDeck } from "./SoundDeck";
 
 interface LiveScoringProps {
   matchId: string;
@@ -261,7 +262,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
   };
 
   return (
-    <div className="max-w-lg mx-auto pb-24"><div className="mb-3 flex justify-between items-center"><Connection/><span className="text-xs text-white/60">{snapshot.lastSynced?`Synced ${new Date(snapshot.lastSynced).toLocaleTimeString()}`:"Awaiting sync"}</span></div>
+    <div className="w-full"><div className="flex flex-col xl:flex-row items-start gap-4"><div className="w-full min-w-0 max-w-3xl flex-1 pb-24"><div className="mb-3 flex justify-between items-center"><Connection/><span className="text-xs text-white/60">{snapshot.lastSynced?`Synced ${new Date(snapshot.lastSynced).toLocaleTimeString()}`:"Awaiting sync"}</span></div>
       {/* ============ SELECTION GATES (block scoring) ============ */}
       {needsOpeners && (
         <div className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-5 mb-4">
@@ -371,11 +372,6 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         ))}
       </div>
 
-      <button type="button" onClick={() => scoreEvent("free_run", 1)} disabled={pending || selectionBlocked}
-        className="w-full mb-4 py-4 rounded-2xl border-2 border-lime-400 bg-lime-400/15 text-lime-300 font-display font-bold text-2xl active:scale-[0.98] transition-all disabled:opacity-50">
-        #1 (FREE)<span className="block text-xs font-medium tracking-wider">LEGAL BALL · SAME STRIKER UNTIL OVER END</span>
-      </button>
-
       {/* ============ WICKETS ============ */}
       <div className="grid grid-cols-2 gap-2 mb-2">
         <button onClick={() => scoreEvent("wicket", 0, { p_dismissal_flag: true, p_dismissal_type: "simple_out" })} disabled={pending || selectionBlocked}
@@ -471,6 +467,6 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
       />
 
       {dialog?.kind==='run_out'&&<div className="fixed inset-0 z-[95] bg-black/80 flex items-center justify-center p-4"><div role="dialog" aria-modal="true" className="w-full max-w-md rounded-xl bg-[#18202d] p-5 space-y-4"><h2 className="text-xl font-bold text-white">Run out</h2><label className="block text-white">Dismissed batter<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={dismissed} onChange={e=>setDismissed(e.target.value)}>{[striker,nonStriker].filter(Boolean).map(id=><option key={id} value={id}>{creaseNames[id]||id} {id===striker?'(striker)':'(non-striker)'}</option>)}</select></label><label className="block text-white">Run out by<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={fielder} onChange={e=>setFielder(e.target.value)}><option value="">Choose fielder</option>{fielders.map(p=><option key={p.player_id} value={p.player_id}>{p.full_name}</option>)}</select></label><fieldset disabled={pending}><legend className="text-white mb-2">Completed runs before run out</legend><div className="grid grid-cols-4 gap-2">{[0,1,2,3].map(n=><button type="button" key={n} aria-pressed={runOutRuns===n} onClick={()=>setRunOutRuns(n)} className={`p-3 rounded border font-bold ${runOutRuns===n?'bg-orange-600 border-orange-300 text-white':'bg-white/10 border-white/20 text-white'}`}>{n}</button>)}</div></fieldset><p className="text-white/60 text-sm">{runOutRuns} completed runs + 1 wicket. Runs credited to the original striker.</p><div className="flex gap-3"><button className="bg-white/10 p-3 rounded" onClick={()=>setDialog(null)}>Cancel</button><button disabled={!fielder||!dismissed||pending||selectionBlocked} className="bg-orange-600 p-3 rounded disabled:opacity-40" onClick={()=>{setDialog(null);void scoreEvent('wicket',runOutRuns,{p_dismissal_type:'run_out',p_fielder_involved:fielder,p_runs_scored:{dismissed_player_id:dismissed}})}}>Confirm run out</button></div></div></div>}
-    </div>
+    </div><SoundDeck /></div></div>
   );
 };

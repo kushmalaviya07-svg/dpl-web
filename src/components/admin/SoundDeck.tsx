@@ -1,0 +1,196 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AudioLines, Bookmark, FolderUp, Headphones, Music2, Play, Plus, Search, Square, Trash2, Volume2, X, Laugh, Flame, Trophy, PartyPopper, Sparkles, Pencil, SlidersHorizontal } from 'lucide-react';
+
+type SoundCategory = 'Funny' | 'Roast' | 'Entry' | 'Celebration' | 'Reaction' | 'Custom';
+type SoundTrack = { id: string; name: string; category: SoundCategory; blob: Blob; favorite: boolean; createdAt: number };
+const DB_NAME = 'dpl-local-sound-deck';
+const STORE = 'tracks';
+
+function openSoundDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('This browser does not support local audio storage.'));
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Could not open local sound library.'));
+  });
+}
+function readTracks(db: IDBDatabase): Promise<SoundTrack[]> {
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(STORE, 'readonly').objectStore(STORE).getAll();
+    req.onsuccess = () => resolve((req.result as SoundTrack[]).sort((a, b) => b.createdAt - a.createdAt));
+    req.onerror = () => reject(req.error);
+  });
+}
+function writeTrack(db: IDBDatabase, track: SoundTrack): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(STORE, 'readwrite').objectStore(STORE).put(track);
+    req.onsuccess = () => resolve(); req.onerror = () => reject(req.error);
+  });
+}
+function removeTrack(db: IDBDatabase, id: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const req = db.transaction(STORE, 'readwrite').objectStore(STORE).delete(id);
+    req.onsuccess = () => resolve(); req.onerror = () => reject(req.error);
+  });
+}
+
+const categories: SoundCategory[] = ['Funny', 'Roast', 'Entry', 'Celebration', 'Reaction', 'Custom'];
+
+export const SoundDeck: React.FC = () => {
+  const [tracks, setTracks] = useState<SoundTrack[]>([]);
+  const [category, setCategory] = useState<'All' | SoundCategory | 'Favorites'>('All');
+  const [query, setQuery] = useState('');
+  const [volume, setVolume] = useState(0.8);
+  const [playingId, setPlayingId] = useState<string | null>(null);
+  const [playingName, setPlayingName] = useState('');
+  const [durations, setDurations] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [adding, setAdding] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
+  const dbRef = useRef<IDBDatabase | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!dbRef.current) return;
+    setTracks(await readTracks(dbRef.current));
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    openSoundDb().then(async db => {
+      if (!alive) { db.close(); return; }
+      dbRef.current = db;
+      await refresh();
+      if (alive) setLoading(false);
+    }).catch(e => { if (alive) { setError(e.message || 'Local sound library unavailable.'); setLoading(false); } });
+    return () => {
+      alive = false;
+      if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ''; }
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+      dbRef.current?.close();
+    };
+  }, [refresh]);
+
+  const stop = useCallback(() => {
+    const audio = audioRef.current;
+    if (audio) { audio.pause(); audio.currentTime = 0; audio.src = ''; }
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    objectUrlRef.current = null;
+    setPlayingId(null); setPlayingName('');
+  }, []);
+
+  const play = useCallback(async (track: SoundTrack) => {
+    // Toggle behaviour: clicking the active pad again stops it; another pad replaces it.
+    if (playingId === track.id) { stop(); return; }
+    stop();
+    const url = URL.createObjectURL(track.blob);
+    objectUrlRef.current = url;
+    const audio = new Audio(url);
+    audio.volume = volume;
+    audioRef.current = audio;
+    audio.onended = () => { if (audioRef.current === audio) { setPlayingId(null); setPlayingName(''); if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current); objectUrlRef.current = null; } };
+    audio.onerror = () => { setError(`Could not play ${track.name}. Try re-uploading the MP3.`); setPlayingId(null); setPlayingName(''); };
+    audio.onloadedmetadata = () => { const d = audio.duration; if (Number.isFinite(d)) setDurations(old => ({ ...old, [track.id]: `${Math.floor(d / 60)}:${String(Math.floor(d % 60)).padStart(2, '0')}` })); };
+    try { await audio.play(); setPlayingId(track.id); setPlayingName(track.name); setError(''); }
+    catch { setError('Browser blocked playback. Click the sound button again, and check the PC audio output.'); setPlayingId(null); setPlayingName(''); }
+  }, [stop, volume, playingId]);
+
+  useEffect(() => { if (audioRef.current) audioRef.current.volume = volume; }, [volume]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) return;
+      if (event.code === 'Escape' && playingId) { event.preventDefault(); stop(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [playingId, stop]);
+
+  const addFiles = async (files: FileList | null) => {
+    if (!files?.length || !dbRef.current) return;
+    setAdding(true); setError('');
+    try {
+      for (const file of Array.from(files)) {
+        if (!(file.type === 'audio/mpeg' || file.name.toLowerCase().endsWith('.mp3'))) continue;
+        const base = file.name.replace(/\.mp3$/i, '').replace(/[_-]+/g, ' ').trim();
+        await writeTrack(dbRef.current, { id: crypto.randomUUID(), name: base || 'Untitled audio', category: 'Custom', blob: file.slice(0, file.size, 'audio/mpeg'), favorite: false, createdAt: Date.now() });
+      }
+      await refresh();
+    } catch (e) { setError((e as Error).message || 'Could not save audio locally.'); }
+    finally { setAdding(false); if (fileRef.current) fileRef.current.value = ''; }
+  };
+
+  const updateTrack = async (track: SoundTrack, changes: Partial<SoundTrack>) => {
+    if (!dbRef.current) return;
+    await writeTrack(dbRef.current, { ...track, ...changes }); await refresh();
+  };
+  const deleteOne = async (track: SoundTrack) => {
+    if (!dbRef.current || !window.confirm(`Delete “${track.name}” from this PC's sound library?`)) return;
+    if (playingId === track.id) stop();
+    await removeTrack(dbRef.current, track.id); await refresh();
+  };
+
+  const visible = useMemo(() => tracks.filter(t => (category === 'All' || (category === 'Favorites' ? t.favorite : t.category === category)) && t.name.toLowerCase().includes(query.toLowerCase())), [tracks, category, query]);
+
+  const renameTrack = async (track: SoundTrack) => {
+    const next = window.prompt('Rename sound effect', track.name);
+    if (next && next.trim() && next.trim() !== track.name) await updateTrack(track, { name: next.trim() });
+  };
+  const categoryIcon = (c: SoundCategory) => c === 'Funny' ? Laugh : c === 'Roast' ? Flame : c === 'Entry' ? Trophy : c === 'Celebration' ? PartyPopper : c === 'Reaction' ? Sparkles : AudioLines;
+  const accents: Record<SoundCategory, string> = { Funny: 'from-amber-400/20 to-orange-500/5 border-amber-300/25 text-amber-200', Roast: 'from-rose-500/20 to-red-500/5 border-rose-300/25 text-rose-200', Entry: 'from-sky-400/20 to-blue-500/5 border-sky-300/25 text-sky-200', Celebration: 'from-lime-400/20 to-emerald-500/5 border-lime-300/25 text-lime-200', Reaction: 'from-violet-400/20 to-fuchsia-500/5 border-violet-300/25 text-violet-200', Custom: 'from-cyan-400/20 to-teal-500/5 border-cyan-300/25 text-cyan-200' };
+
+  return <aside className="dpl-sounddeck w-full xl:w-[390px] xl:shrink-0 rounded-2xl border border-white/10 bg-[#080f1c] p-4 text-white shadow-[0_20px_70px_rgba(0,0,0,.45)]">
+    <style>{`
+      .dpl-sounddeck{color-scheme:dark}.dpl-sounddeck .sd-scroll{max-height:560px;overflow:auto;scrollbar-width:thin;scrollbar-color:#475569 transparent}
+      .dpl-sounddeck button:focus-visible,.dpl-sounddeck input:focus-visible,.dpl-sounddeck select:focus-visible{outline:2px solid #bef264;outline-offset:2px}
+      .dpl-sounddeck .sd-card{position:relative;overflow:hidden;min-height:116px;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+      .dpl-sounddeck .sd-card:hover{transform:translateY(-2px);border-color:#ffffff45;box-shadow:0 12px 28px #0007}
+      .dpl-sounddeck .sd-card.active{border-color:#bef264aa;box-shadow:0 0 0 1px #bef26455,0 0 28px #a3e63525}
+      .dpl-sounddeck .sd-wave i{display:block;width:3px;border-radius:8px;background:currentColor;opacity:.8;animation:sdPulse .7s ease-in-out infinite alternate}
+      .dpl-sounddeck .sd-wave i:nth-child(2n){animation-delay:.18s}.dpl-sounddeck .sd-wave i:nth-child(3n){animation-delay:.34s}.dpl-sounddeck .sd-wave i:nth-child(4n){animation-delay:.48s}
+      @keyframes sdPulse{from{height:5px;opacity:.35}to{height:22px;opacity:1}}
+      @media(min-width:1280px){.dpl-sounddeck{position:sticky;top:14px;align-self:flex-start}}
+      @media(prefers-reduced-motion:reduce){.dpl-sounddeck .sd-wave i{animation:none}}
+    `}</style>
+    <div className="flex items-center justify-between gap-2 mb-4">
+      <div className="flex items-center gap-3"><div className="h-11 w-11 rounded-xl border border-lime-300/20 bg-gradient-to-br from-lime-300/20 to-cyan-400/10 text-lime-200 flex items-center justify-center"><AudioLines className="w-6 h-6"/></div><div><h2 className="font-black tracking-[.12em] text-sm">DPL SOUND DECK</h2><p className="text-[9px] text-white/40 tracking-[.22em]">SFX MIXER · LOCAL OUTPUT</p></div></div>
+      <span className="text-[9px] rounded-full px-2.5 py-1.5 bg-emerald-400/10 text-emerald-300 border border-emerald-300/20 font-bold tracking-wider">● PC ONLY</span>
+    </div>
+    <div className="rounded-xl border border-white/10 bg-gradient-to-r from-[#172638] to-[#101a29] p-3 mb-3">
+      <div className="flex items-center justify-between gap-2"><div className="flex items-center gap-2 text-xs font-bold tracking-wider text-white/70"><Headphones className="w-4 h-4 text-lime-300"/> OUTPUT MONITOR</div><span className={`text-[9px] font-bold tracking-widest ${playingId ? 'text-lime-300' : 'text-white/35'}`}>{playingId ? '● PLAYING' : '○ STANDBY'}</span></div>
+      <div className="mt-2 flex items-center gap-3"><div className="min-w-0 flex-1"><div className="text-sm font-bold truncate">{playingName || 'No sound triggered'}</div><div className="text-[10px] text-white/35 mt-0.5">{playingId ? 'Click the active pad again to stop' : 'Select an effect card to play once'}</div></div>
+        <div className={`sd-wave flex h-7 items-center gap-[3px] text-lime-300 ${playingId ? '' : 'opacity-20'}`}>{Array.from({length:13},(_,i)=><i key={i} style={{height:playingId?undefined:4}}/>)}</div>
+        <button type="button" onClick={stop} disabled={!playingId} title="Stop all audio" className="rounded-lg border border-rose-400/25 bg-rose-500/10 p-2.5 text-rose-200 disabled:opacity-25"><Square className="h-3.5 w-3.5 fill-current"/></button>
+      </div>
+      <div className="mt-3 flex items-center gap-2"><Volume2 className="h-3.5 w-3.5 text-white/45"/><input aria-label="Master volume" className="flex-1 accent-lime-300" type="range" min="0" max="1" step="0.05" value={volume} onChange={e=>setVolume(Number(e.target.value))}/><span className="w-9 text-right text-[10px] tabular-nums text-white/55">{Math.round(volume*100)}%</span></div>
+    </div>
+    <div className="flex gap-2 mb-3">
+      <button type="button" onClick={()=>fileRef.current?.click()} disabled={adding} className="flex-1 rounded-xl bg-gradient-to-r from-lime-300 to-lime-200 py-3 text-xs font-black tracking-wider text-slate-950 shadow-[0_5px_22px_#a3e63525] hover:brightness-110 disabled:opacity-50"><span className="inline-flex items-center gap-2"><FolderUp className="h-4 w-4"/>{adding?'IMPORTING…':'UPLOAD SOUND EFFECTS'}</span></button>
+      <input ref={fileRef} type="file" accept="audio/mpeg,.mp3" multiple className="hidden" onChange={e=>void addFiles(e.target.files)}/>
+      <button type="button" onClick={()=>{setCategory('All');setQuery('');}} className="rounded-xl border border-white/10 bg-white/5 px-3 text-white/60 hover:bg-white/10" title="Reset filters"><SlidersHorizontal className="h-4 w-4"/></button>
+    </div>
+    <div className="relative mb-3"><Search className="absolute left-3 top-3 h-4 w-4 text-white/30"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search your sound effects…" className="w-full rounded-xl border border-white/10 bg-[#111d2c] py-2.5 pl-9 pr-3 text-xs placeholder:text-white/30"/></div>
+    <div className="mb-3 flex flex-wrap gap-1.5">{(['All','Favorites',...categories] as const).map(c=><button type="button" key={c} onClick={()=>setCategory(c)} className={`rounded-full border px-2.5 py-1.5 text-[9px] font-bold tracking-wide transition ${category===c?'border-lime-300 bg-lime-300 text-slate-950':'border-white/10 bg-white/[.04] text-white/50 hover:border-white/25 hover:text-white/80'}`}>{c.toUpperCase()}</button>)}</div>
+    <div className="mb-2 flex items-center justify-between"><span className="text-[9px] font-black tracking-[.2em] text-white/35">SOUND TRIGGER PADS</span><span className="text-[10px] tabular-nums text-white/35">{visible.length} EFFECT{visible.length===1?'':'S'}</span></div>
+    <div className="sd-scroll grid grid-cols-2 gap-2 pr-1">
+      {loading&&<p className="col-span-2 py-8 text-center text-sm text-white/40">Loading local sound library…</p>}
+      {!loading&&visible.length===0&&<div className="col-span-2 rounded-xl border border-dashed border-white/10 py-9 text-center text-white/35"><Music2 className="mx-auto mb-2 h-8 w-8 opacity-50"/><p className="text-xs font-semibold">NO SOUND EFFECTS FOUND</p><p className="mt-1 text-[10px]">Upload MP3 files to create your trigger pads.</p></div>}
+      {visible.map((track,index)=>{const Icon=categoryIcon(track.category);const active=playingId===track.id;return <div key={track.id} className={`sd-card rounded-xl border bg-gradient-to-br p-3 ${accents[track.category]} ${active?'active':''}`}>
+        <button type="button" onClick={()=>void play(track)} aria-label={active?`Stop ${track.name}`:`Play ${track.name}`} className="absolute inset-0 z-0"/>
+        <div className="relative z-[1] pointer-events-none flex items-start justify-between gap-1"><div className="flex h-9 w-9 items-center justify-center rounded-lg border border-current/20 bg-black/20"><Icon className="h-5 w-5"/></div><span className="rounded-md bg-black/25 px-1.5 py-1 text-[8px] font-black tracking-wider">{String(index+1).padStart(2,'0')}</span></div>
+        <div className="relative z-[1] pointer-events-none mt-3 min-w-0"><div className="truncate text-xs font-black tracking-wide text-white">{track.name}</div><div className="mt-1 flex items-center justify-between gap-1"><span className="text-[8px] font-bold uppercase tracking-[.15em] opacity-70">{track.category}</span><span className="text-[9px] tabular-nums text-white/55">{durations[track.id]||'MP3'}</span></div></div>
+        <div className="relative z-[1] mt-2 flex items-center justify-between"><span className={`pointer-events-none text-[8px] font-black tracking-widest ${active?'text-lime-200':'text-white/35'}`}>{active?'● ACTIVE · CLICK TO STOP':'▶ TRIGGER'}</span><div className="flex items-center gap-0.5"><button type="button" onClick={()=>void updateTrack(track,{favorite:!track.favorite})} title="Favourite" className={`rounded p-1 hover:bg-black/25 ${track.favorite?'text-amber-300':'text-white/35'}`}><Bookmark className="h-3 w-3" fill={track.favorite?'currentColor':'none'}/></button><button type="button" onClick={()=>void renameTrack(track)} title="Rename" className="rounded p-1 text-white/35 hover:bg-black/25 hover:text-white"><Pencil className="h-3 w-3"/></button><button type="button" onClick={()=>void deleteOne(track)} title="Delete" className="rounded p-1 text-white/35 hover:bg-black/25 hover:text-rose-300"><Trash2 className="h-3 w-3"/></button></div></div>
+        {active&&<div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-lime-300/20"><div className="h-full w-full origin-left animate-pulse bg-lime-300"/></div>}
+      </div>})}
+    </div>
+    {error&&<div role="alert" className="mt-3 rounded-lg border border-red-400/20 bg-red-500/10 p-2 text-xs text-red-200">{error}<button type="button" onClick={()=>setError('')} className="float-right"><X className="h-3 w-3"/></button></div>}
+    <p className="mt-3 border-t border-white/[.07] pt-3 text-[9px] leading-relaxed text-white/30">LOCAL AUDIO OUTPUT · STORED IN THIS BROWSER ONLY · NOT SENT TO PUBLIC VIEWERS. Click a playing pad again to stop. Selecting another pad replaces the current effect. Press Esc to stop.</p>
+  </aside>;
+};
