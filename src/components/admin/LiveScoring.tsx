@@ -371,6 +371,11 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         ))}
       </div>
 
+      <button type="button" onClick={() => scoreEvent("free_run", 1)} disabled={pending || selectionBlocked}
+        className="w-full mb-4 py-4 rounded-2xl border-2 border-lime-400 bg-lime-400/15 text-lime-300 font-display font-bold text-2xl active:scale-[0.98] transition-all disabled:opacity-50">
+        #1 (FREE)<span className="block text-xs font-medium tracking-wider">LEGAL BALL · SAME STRIKER UNTIL OVER END</span>
+      </button>
+
       {/* ============ WICKETS ============ */}
       <div className="grid grid-cols-2 gap-2 mb-2">
         <button onClick={() => scoreEvent("wicket", 0, { p_dismissal_flag: true, p_dismissal_type: "simple_out" })} disabled={pending || selectionBlocked}
