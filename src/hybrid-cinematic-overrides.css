@@ -1,0 +1,99 @@
+
+/* DPL HYBRID CINEMATIC — realistic stadium atmosphere + futuristic broadcast graphics */
+:root{--hy-ink:#080a0e;--hy-carbon:#111820;--hy-metal:#202a32;--hy-ice:#bcebf1;--hy-teal:#55d7d0;--hy-amber:#f0a85a;--hy-fire:#ff694f;--hy-muted:#a6b1b9}
+body{background:#080a0e!important;color:#f4f3ee}
+.dpl-public.nova-public{background:#080a0e!important;color:#f4f3ee!important}
+.nova-atmosphere{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:
+ radial-gradient(ellipse at 50% 3%,#b7d9e51c,transparent 34%),
+ radial-gradient(ellipse at 12% 25%,#f0a85a20,transparent 32%),
+ radial-gradient(ellipse at 90% 45%,#55d7d018,transparent 35%),
+ linear-gradient(180deg,#080a0e,#0d141b 42%,#080b10 100%)}
+.nova-atmosphere:before{content:"";position:absolute;inset:-20%;background:
+ conic-gradient(from 40deg at 50% 25%,transparent 0 16%,#f0a85a10 19%,transparent 28% 48%,#55d7d012 52%,transparent 62% 78%,#dcebf00c 83%,transparent 92%);
+ filter:blur(65px);animation:hy-aurora 42s linear infinite}
+.nova-atmosphere:after{content:"";position:absolute;inset:0;background:
+ repeating-linear-gradient(115deg,transparent 0 130px,#e8f6ff07 131px 132px),
+ linear-gradient(180deg,transparent 0 70%,#080a0e99 100%),
+ radial-gradient(ellipse at 50% 12%,transparent 0 23%,#f0a85a0b 23.1% 23.25%,transparent 23.5% 37%,#55d7d00b 37.1% 37.2%,transparent 37.5%);opacity:.75}
+.nova-orbit{position:absolute;width:min(85vw,1100px);aspect-ratio:1;left:50%;top:-5%;transform:translateX(-50%);border:1px solid #d9eaf018;border-radius:50%;box-shadow:0 0 90px #bcebf10b,inset 0 0 90px #f0a85a08}
+.nova-orbit:before,.nova-orbit:after{content:"";position:absolute;inset:8%;border:1px dashed #f0a85a30;border-radius:50%;animation:hy-spin 80s linear infinite}
+.nova-orbit:after{inset:18%;border-color:#55d7d02b;animation-direction:reverse;animation-duration:110s}
+.nova-beam{position:absolute;top:-20%;height:100vh;width:20vw;filter:blur(28px);opacity:.23;transform:rotate(23deg);background:linear-gradient(180deg,transparent,#f0a85a55,transparent);animation:hy-beam 17s ease-in-out infinite}
+.nova-beam-a{left:5%}.nova-beam-b{right:5%;background:linear-gradient(180deg,transparent,#55d7d055,transparent);animation-delay:-8s}
+.nova-particles i{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff1d7;box-shadow:0 0 8px 2px #f0a85a66;animation:hy-float 13s ease-in-out infinite}
+.nova-grid{position:absolute;left:-20%;right:-20%;bottom:-5%;height:34vh;opacity:.13;transform:perspective(440px) rotateX(67deg);transform-origin:bottom;background:linear-gradient(#bcebf126 1px,transparent 1px),linear-gradient(90deg,#bcebf11c 1px,transparent 1px);background-size:72px 46px;mask-image:linear-gradient(transparent,#000)}
+@keyframes hy-aurora{to{transform:rotate(360deg)}}@keyframes hy-spin{to{transform:rotate(360deg)}}@keyframes hy-beam{0%,100%{translate:-20% -6%;opacity:.08}50%{translate:45% 10%;opacity:.34}}@keyframes hy-float{0%,100%{transform:translateY(22px) scale(.5);opacity:0}28%{opacity:.9}70%{opacity:.55}}
+/* Header: machined metal / stadium ribbon */
+.nova-public .arena-header{background:#080d13eF!important;border:0!important;border-bottom:1px solid #bcebf128!important;backdrop-filter:blur(22px);box-shadow:0 12px 44px #000b}
+.nova-public .ne-organizer-bar{background:linear-gradient(90deg,#171c20,#101a20,#171c20)!important;color:#aab8bf!important;border-bottom:1px solid #ffffff10!important;letter-spacing:.17em!important;font-size:8px!important}
+.nova-public .ne-organizer-bar img{filter:drop-shadow(0 0 7px #f0a85a70)}
+.nova-public .arena-brand img{filter:drop-shadow(0 0 12px #f0a85a66)!important;animation:hy-brand 5s ease-in-out infinite!important}
+@keyframes hy-brand{50%{filter:drop-shadow(0 0 18px #55d7d088)}}
+.nova-public .arena-brand>span{color:#f6f0e7!important;letter-spacing:.04em!important}
+.nova-public .arena-desktop a{color:#aab5ba!important;text-transform:uppercase;letter-spacing:.12em!important;font-size:9px!important}
+.nova-public .arena-desktop a:after{background:linear-gradient(90deg,#f0a85a,#55d7d0)!important;box-shadow:0 0 12px #55d7d077}
+.nova-public .arena-desktop a:hover,.nova-public .arena-desktop a.active{color:#fff!important}
+.nova-public .arena-menu{color:var(--hy-teal)!important;border-color:#55d7d055!important;background:#55d7d00c!important}
+.nova-public .arena-bottom{background:#090f15f2!important;border-color:#55d7d044!important}
+.nova-public .arena-bottom a.active{color:var(--hy-amber)!important}
+/* hero as cinematic stadium tunnel */
+.nova-hero{width:min(1540px,calc(100% - 48px));margin:24px auto 0;min-height:680px;padding:20px clamp(24px,5vw,82px);border:1px solid #bcebf126;border-radius:2px;overflow:hidden;position:relative;background:
+ radial-gradient(ellipse at 76% 48%,#55d7d026,transparent 32%),
+ radial-gradient(ellipse at 55% 100%,#f0a85a1c,transparent 48%),
+ linear-gradient(110deg,#0b1118f7 0%,#111a21e9 48%,#101b20e8 100%);
+ box-shadow:0 30px 100px #000b,inset 0 0 100px #bcebf108}
+.nova-hero:before{content:"";position:absolute;inset:0;pointer-events:none;background:
+ linear-gradient(105deg,transparent 0 30%,#fff1d70a 48%,transparent 66%),
+ repeating-linear-gradient(90deg,transparent 0 11.8%,#ffffff08 11.9%,transparent 12.1%);transform:translateX(-100%);animation:hy-sweep 12s ease-in-out infinite}
+.nova-hero:after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#f0a85a,#55d7d0,transparent);box-shadow:0 0 25px #55d7d077}
+@keyframes hy-sweep{0%,40%{transform:translateX(-100%)}80%,100%{transform:translateX(100%)}}
+.nova-hero-top,.nova-hero-bottom{color:#91a4ad!important}
+.nova-hero-top b{color:var(--hy-amber)!important}
+.nova-organizer{border-color:#bcebf12d!important;background:#bcebf108!important;color:#a6b8bf!important;backdrop-filter:blur(12px)}
+.nova-organizer b{color:#f5eee4!important}
+.nova-kicker{color:var(--hy-teal)!important;letter-spacing:.24em!important}
+.nova-copy h1{font-family:Impact,'Arial Narrow',sans-serif!important;font-stretch:condensed;letter-spacing:-.055em!important;text-shadow:0 10px 55px #000,0 0 35px #55d7d018!important}
+.nova-copy h1 em{-webkit-text-stroke:1px #bcebf1!important}
+.nova-copy h1 span{color:var(--hy-amber)!important;text-shadow:0 0 34px #f0a85a38!important}
+.nova-intro{color:#a9b7bd!important}
+.nova-primary{background:linear-gradient(110deg,#f0a85a,#ffd29b)!important;color:#17110b!important;box-shadow:0 8px 30px #f0a85a2b!important}
+.nova-secondary{border-color:#55d7d05c!important;color:#c7edf0!important;background:#55d7d00b!important}
+.nova-primary:hover,.nova-secondary:hover{box-shadow:0 16px 40px #55d7d033!important}
+.nova-date>span{color:#fff0d9!important}.nova-date i{background:#55d7d077!important}
+.nova-crest-halo{background:radial-gradient(circle,#f0a85a24,#55d7d014 38%,transparent 70%)!important;filter:blur(14px)!important}
+.nova-crest-ring{border-color:#f0a85a66!important;box-shadow:0 0 55px #f0a85a1b,inset 0 0 50px #55d7d014!important}
+.nova-crest-ring:before{border-color:#55d7d05c!important}.nova-crest-ring:after{border-color:#bcebf144!important;border-left-color:transparent!important;border-right-color:transparent!important}
+.nova-crest img{filter:drop-shadow(0 24px 38px #000e) drop-shadow(0 0 25px #f0a85a45)!important}
+.nova-crest-tag{border-color:#55d7d055!important;background:#091218ed!important;color:#b9d2d5!important}.nova-crest-tag b{color:var(--hy-amber)!important}
+.nova-ticker{background:linear-gradient(90deg,#f0a85a,#ffd39b,#55d7d0)!important;color:#101518!important}
+.nova-match-section,.nova-discover,.nova-franchises,.nova-sponsors{width:min(1420px,calc(100% - 48px))!important}
+.nova-section-head p,.nova-community>div:last-child>p:first-child{color:var(--hy-teal)!important}
+.nova-section-head h2,.nova-community h2{font-family:Impact,'Arial Narrow',sans-serif!important;font-weight:900!important;letter-spacing:.005em!important}
+.nova-section-head>a{color:var(--hy-amber)!important}
+.nova-empty{border-color:#55d7d033!important;background:linear-gradient(120deg,#111c23,#0b1219)!important;color:#9eb5bb!important}
+.nova-discover{border-color:#bcebf12c!important;background:linear-gradient(120deg,#141d22f2,#0c171ceF 62%,#171a1ceF)!important;box-shadow:0 30px 90px #0008!important}
+.nova-directory a{border-color:#ffffff12!important;background:linear-gradient(135deg,#172229,#0b141a)!important;color:#e9f0ed!important}
+.nova-directory a:hover{border-color:#55d7d077!important;background:#55d7d00e!important}
+.nova-directory a>svg{color:var(--hy-teal)!important}
+.nova-team-card{border-color:#bcebf125!important;background:linear-gradient(145deg,#1a2429,#0b1218)!important}
+.nova-team-card:before{background:radial-gradient(circle at 50% 40%,#f0a85a1d,transparent 65%)!important}
+.nova-team-card:nth-child(2):before{background:radial-gradient(circle at 50% 40%,#55d7d025,transparent 65%)!important}
+.nova-team-card:nth-child(3):before{background:radial-gradient(circle at 50% 40%,#ff694f24,transparent 65%)!important}
+.nova-team-card:nth-child(4):before{background:radial-gradient(circle at 50% 40%,#bcebf020,transparent 65%)!important}
+.nova-team-card:hover{border-color:#f0a85a77!important;box-shadow:0 24px 55px #0008!important}
+.nova-team-card>svg{color:var(--hy-teal)!important}
+.nova-community{border-color:#55d7d02d!important;background:linear-gradient(90deg,#f0a85a08,transparent 45%,#55d7d008)!important}
+.nova-community-orbit{border-color:#f0a85a4d!important;box-shadow:0 0 50px #f0a85a12!important}
+.nova-community-orbit:before{border-color:#55d7d055!important}
+.nova-community h2 em{color:var(--hy-amber)!important}
+.nova-community>div:last-child>a{color:var(--hy-teal)!important}
+.nova-sponsor-grid a{background:linear-gradient(145deg,#172127,#0b1319)!important;border-color:#ffffff13!important}
+.nova-sponsor-grid a:hover{border-color:#55d7d077!important}
+.nova-public .arena-footer{background:#060b10!important;border-color:#55d7d033!important}
+.nova-public .arena-footer strong{color:var(--hy-amber)!important}
+.nova-public main:not(:has(.nova-hero)) h1,.nova-public main:not(:has(.nova-hero)) h2{font-family:Impact,'Arial Narrow',sans-serif!important;letter-spacing:.005em!important}
+.nova-public main:not(:has(.nova-hero)) [class*="card"],.nova-public main:not(:has(.nova-hero)) .rounded-xl{border-radius:3px!important;border-color:#bcebf124!important;background:linear-gradient(145deg,#182229,#0c141a)!important}
+.nova-public main:not(:has(.nova-hero)) button{border-radius:3px!important}
+.nova-public main:not(:has(.nova-hero)) table thead th{color:var(--hy-teal)!important}
+@media(max-width:900px){.nova-hero{width:calc(100% - 24px)!important}.nova-hero-main{grid-template-columns:1fr}.nova-crest-stage{min-height:320px}.nova-crest{width:min(52vw,260px)}.nova-crest-ring{width:min(68vw,360px)}}
+@media(prefers-reduced-motion:reduce){.nova-atmosphere:before,.nova-orbit:before,.nova-orbit:after,.nova-beam,.nova-particles i,.nova-crest-ring,.nova-crest,.nova-hero:before,.nova-ticker>div{animation:none!important}}

@@ -1,4 +1,5 @@
 import { Connection } from '../components/028/Connection';
+import "./adminControlArena.css";
 import React, { useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import { supabase } from "../hooks/useSupabase";
@@ -9,10 +10,11 @@ import { TeamsEditor } from "./admin/TeamsEditor";
 import { PlayoffsAdmin } from "./admin/PlayoffsAdmin";
 import { StatisticsAdmin } from "./admin/StatisticsAdmin";
 import { VFXPreviewStudio } from "./admin/VFXPreviewStudio";
+import { FanAdmin036 } from "./Quiz036";
 import { MatchExportComponent } from "../components/exports/matchExport";
 import {
   LayoutDashboard, Trophy, Users, CalendarDays, Zap, BarChart3,
-  FileDown, Settings, Wand2, LogOut, Activity, Flag,
+  FileDown, Settings, Wand2, LogOut, Activity, Flag, Radio, ShieldCheck, ChevronRight, Sparkles, BrainCircuit,
 } from "lucide-react";
 
 const NAV = [
@@ -26,6 +28,7 @@ const NAV = [
   { key: "stats", label: "Statistics", icon: Activity },
   { key: "exports", label: "Match Records / Exports", icon: FileDown },
   { key: "vfx", label: "VFX Preview Studio", icon: Wand2 },
+  { key: "quiz", label: "Quiz Championship", icon: BrainCircuit },
   { key: "settings", label: "Settings", icon: Settings },
 ] as const;
 
@@ -126,80 +129,69 @@ export const AdminDashboard: React.FC = () => {
   const upcomingMatches = matches.filter((m) => m.status === "upcoming");
 
   return (
-    <div className="min-h-screen bg-graphite text-white elite-admin">
-      <header className="border-b border-white/10 px-4 py-3 flex items-center justify-between">
-        <div className="font-display font-bold">DPL LIVE / CONTROL ROOM</div><a href="/admin/auction" className="px-3 py-2 bg-ember rounded">Auction Studio</a>
-        <div className="flex items-center gap-3"><Connection/><a href="/admin/control" className="text-sm text-lime-300">Control tools</a>
-          <span className="text-white/40 text-sm hidden md:inline">{user.email}</span>
-          <button onClick={() => signOut()} className="px-3 py-1.5 bg-white/5 rounded-lg text-sm flex items-center gap-1.5 hover:bg-white/10">
-            <LogOut className="h-4 w-4" /> Sign Out
-          </button>
+    <div className="min-h-screen text-white dpl-control-arena">
+      <div className="arena-backdrop" aria-hidden="true">
+        <div className="arena-scanline" />
+        <div className="arena-light arena-light-a" />
+        <div className="arena-light arena-light-b" />
+        <div className="arena-orbit arena-orbit-a" />
+        <div className="arena-orbit arena-orbit-b" />
+        <div className="arena-pitch-grid" />
+        <div className="arena-particles"><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div>
+      </div>
+      <header className="arena-topbar">
+        <div className="arena-brand-lockup">
+          <div className="arena-brand-logos">
+            <img src="/assets/images/dpl/DPL%20LOGO.png" alt="DPL" />
+            <span />
+            <img src="/assets/images/managed-by/devadhi.jpg" alt="Devadhiraj" />
+          </div>
+          <div className="arena-brand-copy"><strong>DEVADHIRAJ</strong><span>PREMIER LEAGUE <b>·</b> CONTROL ARENA</span></div>
         </div>
+        <div className="arena-topbar-center"><span className="arena-live-pulse" /> SEASON 02 <i /> TOURNAMENT OPERATIONS</div>
+        <div className="arena-topbar-actions"><Connection/><a href="/admin/auction" className="arena-auction-link"><Trophy size={15}/> AUCTION STUDIO <ChevronRight size={14}/></a><a href="/admin/control" className="arena-control-link">CONTROL TOOLS</a><span className="arena-user-email">{user.email}</span><button onClick={() => signOut()} className="arena-signout"><LogOut size={15}/> SIGN OUT</button></div>
       </header>
 
-      <div className="flex">
-        <nav className="w-56 border-r border-white/10 p-3 hidden md:block">
-          {NAV.map(({ key, label, icon: Icon }) => (
-            <button key={key} onClick={() => setActive(key)}
-              className={`w-full text-left px-3 py-2.5 rounded-lg mb-1 flex items-center gap-2.5 text-sm transition-colors ${
-                active === key ? "bg-ember/20 text-ember" : "text-white/60 hover:text-white hover:bg-white/5"
-              }`}>
-              <Icon className="h-4 w-4" /> {label}
-            </button>
-          ))}
-        </nav>
+      <div className="arena-shell">
+        <aside className="arena-sidebar">
+          <div className="arena-side-caption">COMMAND NAVIGATION <span>01 — 12</span></div>
+          <nav>
+            {NAV.map(({ key, label, icon: Icon }, index) => (
+              <button key={key} onClick={() => setActive(key)} className={`arena-nav-item ${active === key ? "is-active" : ""}`}>
+                <span className="arena-nav-index">{String(index + 1).padStart(2, "0")}</span><span className="arena-nav-icon"><Icon size={17}/></span><span className="arena-nav-label">{label}</span><ChevronRight className="arena-nav-arrow" size={14}/>
+              </button>
+            ))}
+            <div className="arena-nav-divider">COMMUNITY & ARCHIVE</div>
+            <a href="/fans" className="arena-nav-item arena-nav-anchor"><span className="arena-nav-index">13</span><span className="arena-nav-icon">✦</span><span className="arena-nav-label">Fun Activity / Fan Zone</span><ChevronRight className="arena-nav-arrow" size={14}/></a>
+            <a href="/legacy" className="arena-nav-item arena-nav-anchor"><span className="arena-nav-index">14</span><span className="arena-nav-icon">◈</span><span className="arena-nav-label">Legacy & Memories</span><ChevronRight className="arena-nav-arrow" size={14}/></a>
+            <a href="/admin/control" className="arena-nav-item arena-nav-anchor"><span className="arena-nav-index">15</span><span className="arena-nav-icon">⌘</span><span className="arena-nav-label">Legacy Control</span><ChevronRight className="arena-nav-arrow" size={14}/></a>
+          </nav>
+          <div className="arena-sidebar-bottom"><div className="arena-secure-mark"><ShieldCheck size={15}/><span>SECURE ADMIN SESSION</span></div><small>DPL OPERATIONS SYSTEM <b>v2.0</b></small></div>
+        </aside>
 
-        <div className="md:hidden fixed bottom-0 left-0 right-0 bg-graphite border-t border-white/10 flex overflow-x-auto z-40">
-          {NAV.map(({ key, label, icon: Icon }) => (
-            <button key={key} onClick={() => setActive(key)}
-              className={`flex-1 min-w-16 py-3 flex flex-col items-center gap-0.5 text-[10px] ${
-                active === key ? "text-ember" : "text-white/50"
-              }`}>
-              <Icon className="h-5 w-5" />
-              {label.split(" ")[0]}
-            </button>
-          ))}
-        </div>
-
-        <main className="flex-1 p-6 pb-24 md:pb-6">
+        <main className="arena-main">
+          <div className="arena-pagebar"><div><span>CONTROL ARENA</span><b>/</b><strong>{NAV.find(n => n.key === active)?.label.toUpperCase()}</strong></div><div className="arena-pagebar-right"><span><i/> DATABASE LINK ACTIVE</span><small>LIVE SYNC · 3 SEC</small></div></div>
           {active === "dashboard" && (
-            <div>
-              <h1 className="font-display text-2xl font-bold mb-4">Tournament Overview</h1>
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            <div className="arena-dashboard">
+              <section className="arena-hero-panel">
+                <div className="arena-hero-copy"><div className="arena-kicker"><Sparkles size={13}/> THE TOURNAMENT COMMAND CENTRE</div><p className="arena-hero-overline">WELCOME BACK, ADMINISTRATOR</p><h1>THE GAME<br/><em>IS IN YOUR</em> HANDS<span>.</span></h1><p className="arena-hero-description">Every match. Every player. Every moment.<br/>One command centre for DPL Season 02.</p><div className="arena-hero-actions"><button onClick={() => setActive("scoring")}><Radio size={16}/> OPEN LIVE SCORING <ChevronRight size={15}/></button><button onClick={() => setActive("schedule")}>VIEW FIXTURES <ChevronRight size={15}/></button></div></div>
+                <div className="arena-hero-art"><div className="arena-hero-ring ring-one"/><div className="arena-hero-ring ring-two"/><div className="arena-hero-ring ring-three"/><div className="arena-hero-logo-wrap"><img src="/assets/images/dpl/DPL%20LOGO.png" alt="Devadhiraj Premier League logo"/></div><div className="arena-hero-stamp">DPL <b>02</b><small>SEASON</small></div><div className="arena-hero-orbit-label">DEVADHIRAJ · SURAT</div></div>
+                <div className="arena-hero-foot"><span>01 / TOURNAMENT OVERVIEW</span><span>BUILT FOR THE LOVE OF THE GAME <b>✦</b></span></div>
+              </section>
+              <div className="arena-section-heading"><div><span>LIVE INTELLIGENCE</span><h2>TOURNAMENT PULSE</h2></div><div className="arena-updated"><i/> AUTO REFRESH ENABLED</div></div>
+              <div className="arena-metric-grid">
                 {[
-                  { label: "Teams", value: teams.length, fixed: true },
-                  { label: "Players Registered", value: registeredCount ?? "—" },
-                  { label: "Assigned to Teams", value: playerCount === null ? "—" : `${playerCount}/40` },
-                  { label: "Live Now", value: liveMatches.length },
-                  { label: "Completed", value: matches.filter((m) => m.status === "completed").length },
-                ].map((s) => (
-                  <div key={s.label} className="bg-white/5 border border-white/10 rounded-xl p-4">
-                    <div className="text-white/40 text-xs">{s.label}</div>
-                    <div className="text-2xl font-display font-bold mt-1">{s.value}</div>
-                  </div>
-                ))}
+                  { label: "FRANCHISES", value: teams.length, unit: "TEAMS", icon: Trophy, tone: "gold", note: "COMPETING UNITS" },
+                  { label: "PLAYER POOL", value: registeredCount ?? "—", unit: "PLAYERS", icon: Users, tone: "blue", note: "REGISTERED ATHLETES" },
+                  { label: "SQUAD STATUS", value: playerCount === null ? "—" : `${playerCount}/40`, unit: "ASSIGNED", icon: ShieldCheck, tone: "lime", note: "AUCTION ALLOCATION" },
+                  { label: "LIVE MATCHES", value: liveMatches.length, unit: "ON AIR", icon: Radio, tone: "red", note: "LIVE RIGHT NOW" },
+                  { label: "COMPLETED", value: matches.filter((m) => m.status === "completed").length, unit: "MATCHES", icon: Flag, tone: "violet", note: "FINAL RESULTS" },
+                ].map((metric, index) => { const MetricIcon = metric.icon; return <div key={metric.label} className={`arena-metric-card tone-${metric.tone}`} style={{ animationDelay: `${index * 75}ms` }}><div className="arena-metric-top"><span>{metric.label}</span><MetricIcon size={18}/></div><div className="arena-metric-value">{metric.value}<small>{metric.unit}</small></div><div className="arena-metric-bottom"><span>{metric.note}</span><b>0{index + 1}</b></div><div className="arena-metric-glow"/></div>; })}
               </div>
-
-              {playerCount !== null && playerCount < 40 && (
-                <div className="mt-4 bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4 text-sm text-yellow-300">
-                  {40 - playerCount} team slots remaining to fill through the auction.
-                  <button onClick={() => setActive("players")} className="ml-2 underline font-semibold">View players →</button>
-                </div>
-              )}
-
-              {liveMatches.length > 0 && (
-                <div className="mt-6">
-                  <h2 className="font-display text-lg font-bold mb-2 flex items-center gap-2">
-                    <Activity className="h-5 w-5 text-ember" /> Live Now
-                  </h2>
-                  {liveMatches.map((m) => (
-                    <button key={m.id} onClick={() => { setSelectedMatchId(m.id); setActive("scoring"); }}
-                      className="w-full text-left bg-ember/10 border border-ember/30 rounded-xl p-4 mb-2 hover:bg-ember/20 transition-colors">
-                      Match {m.match_number} ({m.match_type}) — open scoring →
-                    </button>
-                  ))}
-                </div>
-              )}
+              {playerCount !== null && playerCount < 40 && <div className="arena-roster-alert"><span>!</span><div><strong>{40 - playerCount} SQUAD POSITIONS REMAINING</strong><small>Complete team allocations to reach the 40-player tournament target.</small></div><button onClick={() => setActive("players")}>MANAGE PLAYERS <ChevronRight size={14}/></button></div>}
+              <div className="arena-lower-grid"><section className="arena-operations-panel"><div className="arena-panel-heading"><div><span>01 / MATCH OPERATIONS</span><h3>LIVE ARENA</h3></div><button onClick={() => setActive("scoring")}>ALL MATCHES <ChevronRight size={14}/></button></div>{liveMatches.length ? liveMatches.map(m => <button key={m.id} onClick={() => { setSelectedMatchId(m.id); setActive("scoring"); }} className="arena-live-match"><span className="arena-live-tag"><i/> LIVE</span><strong>MATCH {m.match_number}</strong><small>{m.match_type || "LEAGUE FIXTURE"}</small><b>OPEN SCORING <ChevronRight size={14}/></b></button>) : <div className="arena-empty-state"><div className="arena-empty-icon"><Radio size={23}/></div><strong>NO MATCH CURRENTLY ON AIR</strong><span>When a match goes live, its control panel will appear here.</span><button onClick={() => setActive("schedule")}>CHECK MATCH SCHEDULE <ChevronRight size={13}/></button></div>}</section>
+                <section className="arena-operations-panel upcoming-panel"><div className="arena-panel-heading"><div><span>02 / NEXT ON THE CALENDAR</span><h3>UPCOMING FIXTURES</h3></div><button onClick={() => setActive("schedule")}>SCHEDULE <ChevronRight size={14}/></button></div>{upcomingMatches.slice(0, 4).length ? upcomingMatches.slice(0,4).map(m => { const mt = teams.filter(t => (m.match_teams || []).some((x:any) => x.team_id === t.id)); return <div className="arena-upcoming-row" key={m.id}><span className="arena-match-number">{String(m.match_number).padStart(2,"0")}</span><div className="arena-match-teams">{mt.map(t => <span key={t.id}>{t.short_name}</span>).reduce((a:any,b:any,i:number) => i ? [...a,<i key={`vs-${i}`}>VS</i>,b] : [b],[])}</div><span className="arena-upcoming-status">UPCOMING</span></div>; }) : <div className="arena-empty-state compact"><strong>NO UPCOMING FIXTURES</strong><span>Fixtures will appear here once scheduled.</span></div>}</section></div>
+              <footer className="arena-dashboard-footer"><div className="arena-footer-brand"><img src="/assets/images/managed-by/devadhi.jpg" alt="Devadhiraj"/><span>ORGANISED BY <b>DEVADHIRAJ</b></span></div><span>DPL SEASON 02 · OFFICIAL ADMINISTRATION SYSTEM</span><span>PLAY WITH PRIDE <b>✦</b></span></footer>
             </div>
           )}
 
@@ -310,6 +302,8 @@ export const AdminDashboard: React.FC = () => {
           )}
 
           {active === "vfx" && <VFXPreviewStudio />}
+
+          {active === "quiz" && <FanAdmin036 />}
 
           {active === "settings" && <SettingsPanel />}
         </main>
