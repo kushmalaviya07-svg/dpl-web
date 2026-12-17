@@ -1,0 +1,72 @@
+html:has(dialog.score-dialog[open]), body:has(dialog.score-dialog[open]) { overflow: hidden; }
+dialog.score-dialog {
+  --pad: clamp(8px, 1.8dvh, 16px);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(860px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  overflow: hidden;
+  background: #101925;
+  color: white;
+  border: 1px solid #ffffff25;
+  border-radius: 18px;
+  box-shadow: 0 20px 80px #0009;
+  color-scheme: dark;
+}
+dialog.score-dialog[open] { display: flex; flex-direction: column; }
+dialog.score-dialog::backdrop { background: #030912cb; backdrop-filter: blur(5px); }
+.score-dialog > :first-child, .score-dialog > :last-child {
+  flex: none;
+  padding: var(--pad) 16px;
+}
+.score-dialog > :last-child { background: #141f30; border-top: 1px solid #ffffff1c; }
+.score-dialog > :last-child button { min-height: 40px; padding: 9px 14px; }
+.score-dialog > :last-child button:last-child { flex: 1; }
+.score-dialog .score-options, .score-dialog .score-fields {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--pad);
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+}
+.score-options > p, .score-fields > :is(p,fieldset) { grid-column: 1/-1; }
+.score-options > :is(button,div) {
+  margin: 0;
+  gap: 9px;
+  min-width: 0;
+  padding: clamp(4px, calc(8dvh - 38px), 10px) 10px;
+}
+.score-options .h-11 { height: 34px; width: 34px; flex: none; }
+.score-dialog button:focus-visible { outline: 2px solid #9de5ff; outline-offset: -2px; }
+.score-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-top: 10px; }
+.score-steps button { text-align: left; padding: 5px 7px; border-top: 2px solid #ffffff26; background: #ffffff06; }
+.score-steps span { display: block; font-size: 11px; color: #bdd0e2; }
+.score-steps strong { display: block; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+dialog.score-dialog-small { width: min(620px, calc(100vw - 24px)); }
+.score-fields > label:only-of-type, .score-fields > p { grid-column: 1/-1; }
+.score-fields label { min-width: 0; }
+.score-fields select { padding: 9px; }
+@media (max-height: 590px) {
+  dialog.score-dialog { --pad: 7px; }
+  .score-dialog .score-options { gap: 5px; }
+  .score-options .h-11 { width: 28px; height: 28px; }
+  .score-options > :is(button,div) { padding-block: 3px; }
+  .score-steps { margin-top: 4px; }
+  .score-steps button { padding-block: 2px; }
+}
+@media (max-height: 480px) and (min-width: 960px) {
+  .score-dialog .score-options { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .score-dialog .score-options, .score-dialog .score-fields { grid-template-columns: minmax(0,1fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .score-dialog[open] { animation: score-open 140ms ease-out; }
+  @keyframes score-open { from { opacity: 0; transform: translateY(5px); } }
+}
