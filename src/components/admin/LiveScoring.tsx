@@ -18,6 +18,7 @@ type Dialog =
   | { kind: "next_bowler" }
   | { kind: "openers" }
   | { kind: "run_out" }
+  | { kind: "fielding_dismissal"; awardType: "catch" | "stumping" }
   | null;
 
 // Admin live scoring — every player is selected manually, never auto-derived.
@@ -243,6 +244,18 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
     setFielders((data||[]).map(p=>({...p,player_id:p.id})));setDismissed(striker||'');setFielder('');setRunOutRuns(0);setDialog({kind:'run_out'});
   };
 
+  const openFieldingDismissal=async(awardType:"catch"|"stumping")=>{
+    if(!innings||selectionBlocked||pending)return;
+    const {data:mt,error}=await supabase.from('match_teams').select('playing_9').eq('match_id',matchId).eq('team_id',innings.bowling_team_id).single();
+    if(error){setLastError(error.message);return;}
+    const {data,error:pe}=await supabase.from('players').select('id,full_name,initials,photo_url,role').in('id',mt.playing_9||[]);
+    if(pe){setLastError(pe.message);return;}
+    setFielders((data||[]).map(p=>({...p,player_id:p.id})));
+    setDismissed(striker||'');
+    setFielder('');
+    setDialog({kind:'fielding_dismissal',awardType});
+  };
+
   if (!match) {
     return <div className="text-center text-white/50 py-12">Loading match state…</div>;
   }
@@ -388,6 +401,12 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         <button onClick={()=>void openRunOut()} disabled={pending || selectionBlocked}
           className="py-5 rounded-xl bg-orange-500/10 text-orange-300 border border-orange-500/30 font-semibold">RUN OUT</button>
       </div>
+      <div className="grid grid-cols-2 gap-2 mb-3">
+        <button onClick={()=>void openFieldingDismissal("catch")} disabled={pending || selectionBlocked}
+          className="py-3 rounded-xl bg-amber-500/10 text-amber-200 border border-amber-400/30 font-semibold">CAUGHT OUT · FIELDER</button>
+        <button onClick={()=>void openFieldingDismissal("stumping")} disabled={pending || selectionBlocked}
+          className="py-3 rounded-xl bg-cyan-500/10 text-cyan-200 border border-cyan-400/30 font-semibold">STUMPED · FIELDER</button>
+      </div>
       <div className="grid grid-cols-4 gap-2 mb-4">
         <button onClick={() => scoreEvent("wide", 1, { p_runs_scored: { legal_balls: 0, extras: 1 } })} disabled={pending || selectionBlocked}
           className="py-3 rounded-xl bg-blue-500/10 text-blue-300 border border-blue-500/30 text-sm font-semibold">WIDE</button>
@@ -475,6 +494,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         onClose={() => setDialog(null)}
       />
 
+      {dialog?.kind==='fielding_dismissal'&&<div className="fixed inset-0 z-[95] bg-black/80 flex items-center justify-center p-4"><div role="dialog" aria-modal="true" className="w-full max-w-md rounded-xl bg-[#18202d] p-5 space-y-4"><h2 className="text-xl font-bold text-white">{dialog.awardType==='catch'?'Caught out':'Stumped'}</h2><label className="block text-white">Dismissed batter<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={dismissed} onChange={e=>setDismissed(e.target.value)}>{[striker,nonStriker].filter(Boolean).map(id=><option key={id} value={id}>{creaseNames[id]||id} {id===striker?'(striker)':'(non-striker)'}</option>)}</select></label><label className="block text-white">Fielder<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={fielder} onChange={e=>setFielder(e.target.value)}><option value="">Choose fielder</option>{fielders.map(p=><option key={p.player_id} value={p.player_id}>{p.full_name}</option>)}</select></label><p className="text-white/60 text-sm">The wicket is credited to the bowler, and 10 MVP fielding points go to the selected fielder.</p><div className="flex gap-3"><button className="bg-white/10 p-3 rounded" onClick={()=>setDialog(null)}>Cancel</button><button disabled={!fielder||!dismissed||pending||selectionBlocked} className="bg-amber-500 text-black p-3 rounded font-bold disabled:opacity-40" onClick={()=>{const kind=dialog.awardType;setDialog(null);void scoreEvent('wicket',0,{p_dismissal_flag:true,p_dismissal_type:'simple_out',p_fielder_involved:fielder,p_runs_scored:{legal_balls:0,extras:0,dismissed_player_id:dismissed,fielding_award_type:kind}})}}>Confirm dismissal</button></div></div></div>}
       {dialog?.kind==='run_out'&&<div className="fixed inset-0 z-[95] bg-black/80 flex items-center justify-center p-4"><div role="dialog" aria-modal="true" className="w-full max-w-md rounded-xl bg-[#18202d] p-5 space-y-4"><h2 className="text-xl font-bold text-white">Run out</h2><label className="block text-white">Dismissed batter<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={dismissed} onChange={e=>setDismissed(e.target.value)}>{[striker,nonStriker].filter(Boolean).map(id=><option key={id} value={id}>{creaseNames[id]||id} {id===striker?'(striker)':'(non-striker)'}</option>)}</select></label><label className="block text-white">Run out by<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={fielder} onChange={e=>setFielder(e.target.value)}><option value="">Choose fielder</option>{fielders.map(p=><option key={p.player_id} value={p.player_id}>{p.full_name}</option>)}</select></label><fieldset disabled={pending}><legend className="text-white mb-2">Completed runs before run out</legend><div className="grid grid-cols-4 gap-2">{[0,1,2,3].map(n=><button type="button" key={n} aria-pressed={runOutRuns===n} onClick={()=>setRunOutRuns(n)} className={`p-3 rounded border font-bold ${runOutRuns===n?'bg-orange-600 border-orange-300 text-white':'bg-white/10 border-white/20 text-white'}`}>{n}</button>)}</div></fieldset><p className="text-white/60 text-sm">{runOutRuns} completed runs + 1 wicket. Runs credited to the original striker.</p><div className="flex gap-3"><button className="bg-white/10 p-3 rounded" onClick={()=>setDialog(null)}>Cancel</button><button disabled={!fielder||!dismissed||pending||selectionBlocked} className="bg-orange-600 p-3 rounded disabled:opacity-40" onClick={()=>{setDialog(null);void scoreEvent('wicket',runOutRuns,{p_dismissal_type:'run_out',p_fielder_involved:fielder,p_runs_scored:{dismissed_player_id:dismissed}})}}>Confirm run out</button></div></div></div>}
     </div><SoundDeck /></div></div>
   );
