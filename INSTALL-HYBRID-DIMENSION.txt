@@ -1,0 +1,22 @@
+DPL HYBRID DIMENSION — PHASE 01
+Based on the latest DPL-LIVE-FINAL source archive.
+
+INSTALL:
+1. Make a backup of your current DPL-LIVE-FINAL folder.
+2. Extract this ZIP.
+3. Copy the contents of the extracted DPL-LIVE-FINAL folder into your existing project folder, allowing files to be replaced.
+4. Keep your existing .env file and Supabase credentials. Do not replace them with any example file.
+5. In PowerShell, run:
+   npm ci
+   npm run build
+   npm run dev
+6. Open the local site and hard-refresh with Ctrl + Shift + R.
+
+WHAT CHANGED:
+- New hybrid stadium + holographic spatial homepage composition.
+- New full-screen portal navigation and shared public header/footer.
+- Preserved existing match, team, points, player, sponsor, quiz-award and legacy data components/routes.
+- Added responsive layout and reduced-motion support.
+
+IMPORTANT:
+This is Phase 01: homepage and shared public navigation. The individual public content pages and Admin Command Centre still need their own redesign passes. Build/browser verification has not been run in this environment because node_modules are not included and network access is unavailable here. Run npm ci and npm run build locally before deploying.

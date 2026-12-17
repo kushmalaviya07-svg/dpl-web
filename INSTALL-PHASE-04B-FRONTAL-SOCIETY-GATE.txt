@@ -1,0 +1,22 @@
+DPL SOCIETY WORLD — GATE CAMERA CORRECTION
+
+This update refines the Phase 04 Society scene based on the two newly supplied entrance/street reference photos.
+
+CHANGES
+- Rebuilt the entrance fascia as a wider, taller masonry arch.
+- Added a projecting canopy/awning behind the top sign, matching the photographed gate silhouette.
+- Kept peach/pink pillars and open black decorative metal gate leaves.
+- Updated the English sign to read DEVJINAGAR SOCIETY -1.
+- Changed the camera from a high elevated view to a human-height street-level frontal view.
+- The camera now starts outside the gate, looks directly toward the entrance, and moves through the gate toward the inside lane as the user scrolls.
+- Narrower field of view gives the entrance a more natural architectural perspective.
+
+INSTALL
+1. Back up your current DPL-LIVE-FINAL project.
+2. Extract this ZIP.
+3. Copy the extracted DPL-LIVE-FINAL contents into your project, replacing matching files.
+4. Preserve your existing .env and Supabase settings.
+5. Run npm run build, then npm run dev.
+6. Hard refresh the browser with Ctrl + Shift + R.
+
+This remains a photo-informed procedural 3D approximation, not a dimensionally accurate reconstruction. Verify the production build before deployment.

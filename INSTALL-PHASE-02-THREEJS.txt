@@ -1,0 +1,25 @@
+DPL HYBRID DIMENSION — PHASE 02 (REAL THREE.JS STADIUM)
+
+WHAT THIS UPDATE DOES
+- Replaces the CSS-only stadium backdrop with an actual WebGL scene rendered by Three.js.
+- Procedurally builds a cricket field, pitch, boundary rope, wickets, multi-tier stands, stadium roof ribs, floodlight towers, holographic rings, skyline and atmospheric particles.
+- Adds animated stadium lighting, a slow aerial-to-pitch camera movement, pointer parallax and scroll-linked camera travel.
+- Uses the existing DPL crest texture from public/assets/images/broadcast/dpl.png.
+- Keeps the existing homepage content, match data, routes and shared navigation.
+
+INSTALL
+1. Back up your current DPL-LIVE-FINAL folder.
+2. Extract this ZIP and copy the contents of DPL-LIVE-FINAL into your existing project folder, replacing files when asked.
+3. Keep your existing .env file and Supabase credentials. Do not overwrite them.
+4. Open PowerShell in the project folder and run:
+   npm install
+   npm run build
+   npm run dev
+   (npm install is required because this phase adds `three` and `@types/three` to package.json and updates your package lock.)
+5. Open the local website and press Ctrl + Shift + R.
+
+DEPLOY
+Only deploy after `npm run build` completes successfully. Keep your existing Cloudflare/Supabase deployment setup.
+
+NOTE
+This phase implements the real 3D homepage stadium. It does not yet replace every other public page or redesign the admin portal. Build/browser verification was not run here because dependencies could not be installed in this environment. If build reports an error, send the full terminal output before deploying.

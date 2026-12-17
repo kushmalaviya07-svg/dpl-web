@@ -1,0 +1,20 @@
+DPL ADMIN HERO LOGO FIX
+=======================
+
+This is the complete project ZIP based on the uploaded DPL-LIVE-FINAL(6).zip.
+The only source change is src/pages/adminControlArena.css.
+
+Fix:
+- The DPL hero logo is now static and permanently visible.
+- CSS animation/transform/opacity rules cannot move or hide the logo.
+- Gold orbit rings continue animating independently.
+
+To use:
+1. Extract this ZIP into a NEW folder (do not overwrite your current project yet).
+2. Open the extracted folder in VS Code.
+3. Run npm install
+4. Run npm run build
+5. If build succeeds, run npm run dev and inspect /admin.
+6. Keep the original folder as backup until you verify it.
+
+No database migrations or data changes are included.

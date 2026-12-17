@@ -2,7 +2,8 @@
 import React, {lazy, Suspense} from "react";
 import { Routes, Route, useLocation } from "react-router-dom";
 import { Home } from "./pages/Home";
-const Matches=lazy(()=>import("./pages/Matches").then(m=>({default:m.Matches})));
+const Rules = lazy(() => import("./pages/Rules").then(m => ({ default: m.Rules })));
+const Matches = lazy(() => import("./pages/Matches").then(m => ({ default: m.Matches })));
 const UpcomingMatches=lazy(()=>import("./pages/UpcomingMatches").then(m=>({default:m.UpcomingMatches})));
 const LiveMatch=lazy(()=>import("./pages/LiveMatch").then(m=>({default:m.LiveMatch})));
 const PointsTable=lazy(()=>import("./pages/PointsTable").then(m=>({default:m.PointsTablePage})));
@@ -42,7 +43,7 @@ const App = () => (
     {/* Public site */}
     <Route path="/" element={<Home />} />
     <Route path="/legacy" element={<Archive/>}/><Route path="/fans" element={<Fans/>}/>
-    <Route path="/matches" element={<Matches />} />
+    <Route path="/matches" element={<Matches />} />\n    <Route path="/rules" element={<Rules />} />
     <Route path="/upcoming" element={<UpcomingMatches />} />
     <Route path="/live/:matchId" element={<LiveMatch />} />
     <Route path="/teams" element={<Teams />} />

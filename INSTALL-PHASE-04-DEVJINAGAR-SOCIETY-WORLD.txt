@@ -1,0 +1,34 @@
+DPL HYBRID DIMENSION — PHASE 04
+DEVJINAGAR SOCIETY -1 / HYBRID 3D DIGITAL WORLD
+
+WHAT THIS PHASE CHANGES
+- Replaces the homepage's stadium scene with a procedural Three.js residential-lane environment inspired by the two supplied Society photos.
+- Builds a Society entrance gate with pillars, open decorative metal gate leaves and an English sign:
+  DEVJINAGAR SOCIETY -1
+  THE HOME GROUND OF DPL
+- Builds a long neighbourhood lane with approximate residential building facades, balconies, windows, rooftop details, kerbs and street lights.
+- Adds a street-cricket pitch, crease marks, wickets, holographic field rings, floating navigation markers and atmospheric particles.
+- Adds animated camera movement from the entrance toward the inner lane, pointer parallax, animated practical lights and cyan/amber VFX.
+- Updates the homepage hero copy to identify DEVJINAGAR SOCIETY -1 as the home ground.
+- Keeps the existing React routes, match data, teams, fixtures, portals and premium navigation.
+
+IMPORTANT MODEL ACCURACY NOTE
+This is a stylised procedural 3D concept based on the two supplied reference photos, not a survey-accurate replica. The photos show the entrance and one inner-lane view only. Building dimensions, exact plot positions and the precise playing area are approximated. For a more faithful digital twin, capture additional photos/video from the street centre, both sides of the lane, the playing area, and the remaining buildings.
+
+INSTALL
+1. Back up your current DPL-LIVE-FINAL folder.
+2. Extract this ZIP.
+3. Copy the contents of the extracted DPL-LIVE-FINAL folder into your existing project folder, replacing matching files.
+4. Keep your existing .env file and Supabase credentials unchanged.
+5. In PowerShell, run:
+   npm install
+   npm run build
+   npm run dev
+6. Open the local site and press Ctrl + Shift + R.
+7. Check the hero at desktop width first. Also check mobile layout.
+
+DEPLOY
+Deploy only after npm run build succeeds. Keep your current Cloudflare deployment and Supabase configuration.
+
+VERIFICATION
+This archive has been ZIP-integrity checked. A local TypeScript/Vite production build was not run in this environment because node_modules are not installed and external package installation is unavailable here. If npm run build reports an error, send the full terminal output before deploying.

@@ -1,0 +1,30 @@
+DPL THE CRICKET VAULT — PHASE 01 + 02
+Built on the uploaded DPL-LIVE-FINAL(3) project.
+
+WHAT CHANGED
+- Replaced the Society-themed homepage hero 3D scene with a procedural Three.js mechanical vault environment.
+- Added a large circular titanium/brass vault structure with radial locking arms, bolts, gears and layered chamber rings.
+- Added a floating 3D cricket ball with visible seam geometry, DPL crest medallion, cyan energy rings and atmospheric particles.
+- Added animated lights, rotating gears, floating ball and pointer-responsive camera movement.
+- Replaced the previous WelcomeIntro on the homepage with a new skippable DPL THE CRICKET VAULT cinematic opening (about 9 seconds, once per browser session).
+- Kept the existing routes, match/fixture hooks, team and tournament data components, premium navigation and other application files unchanged.
+- Kept the existing Three.js dependency and lockfile from the uploaded project.
+
+INSTALL
+1. Back up your current DPL-LIVE-FINAL folder.
+2. Extract this ZIP.
+3. Copy the contents inside DPL-LIVE-FINAL into your existing project folder, allowing files to be replaced.
+4. Keep your existing .env file and Supabase credentials. This archive intentionally does not contain .env files or node_modules.
+5. In PowerShell, run:
+   npm install
+   npm run build
+   npm run dev
+6. Open the homepage. The vault intro plays once per browser session; use SKIP INTRO to skip it. Refresh or open a new browser session to see it again.
+
+VALIDATION
+- TypeScript check (`tsc --noEmit`) passed against the uploaded project's dependency types.
+- Full Vite production build could not be run in this environment because the uploaded node_modules archive lacks the platform-specific Rolldown native binding. Run npm install locally to restore the correct Windows dependency, then run npm run build.
+- Do not deploy unless your local npm run build succeeds.
+
+SCOPE
+This is the homepage vault prototype and cinematic opening only. Individual public pages and the admin portal have not yet been redesigned. Existing tournament logic was not intentionally changed.

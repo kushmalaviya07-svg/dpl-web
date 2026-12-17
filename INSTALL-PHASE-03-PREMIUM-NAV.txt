@@ -1,0 +1,27 @@
+DPL HYBRID DIMENSION — PHASE 03: PREMIUM NAVIGATION
+
+This update builds on Phase 02 (Three.js stadium).
+
+WHAT CHANGED
+- Replaced the simple header with a premium glass command bar.
+- Added DPL crest inside a framed brand mark.
+- Added desktop navigation links: Matches, Teams, Standings, Stats, Fan Zone and Legacy.
+- Added a More dropdown for Auction, Partners, Updates and Admin Control.
+- Added a separate Match Centre action with live-status indicator.
+- Kept the full-screen Explore navigation and all existing destinations.
+- Added active-page styling, hover motion, glass surfaces and mobile/tablet layout.
+
+INSTALL
+1. Back up your current DPL-LIVE-FINAL folder.
+2. Extract this ZIP.
+3. Copy the contents of the extracted DPL-LIVE-FINAL folder into your existing project folder, replacing matching files.
+4. Keep your existing .env and Supabase credentials.
+5. In PowerShell, run:
+   npm install
+   npm run build
+   npm run dev
+6. Check desktop at 1366px or wider, then check tablet/mobile navigation.
+7. Deploy only after the production build succeeds.
+
+IMPORTANT
+This is a navigation/header update on top of Phase 02. It does not redesign the individual inner pages or admin portal yet. Do not skip Phase 02 if it has not already been installed. Build/browser verification has not been run in this environment.
