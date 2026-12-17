@@ -1,0 +1,47 @@
+// Run node checks/sync055.cjs in the project root. No connection to Supabase.
+const assert=require('node:assert/strict'),ts=require('typescript'),fs=require('node:fs');
+const js=ts.transpileModule(fs.readFileSync('src/hooks/useMatchState.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
+const result={},events={},calls=[],responses=[],wait=ms=>new Promise(r=>setTimeout(r,ms));
+let state,cleanup,check;
+const react={useState:init=>[init,s=>state=s],useRef:current=>({current}),useEffect:run=>{cleanup=run()}};
+const channel={on(_,filter,cb){events[filter.table]=cb;return channel},subscribe(){return channel}};
+const supabase={channel:()=>channel,removeChannel(){},rpc(name,args){
+  calls.push({name,args});const res=responses.shift();
+  if(!res)throw Error('unexpected request');
+  return name==='dpl55_state'?{abortSignal:()=>res}:res;
+}};
+const doc={addEventListener(){},removeEventListener(){}};
+new Function('exports','require','document','window','setInterval',js)(result,n=>n==='react'?react:{supabase},doc,doc,fn=>{check=fn});
+const packet=(retained,...ids)=>({data:{match:{id:'m',status:'live'},innings:[],batting:[],bowling:[],retained,ballByBall:ids.map(id=>({id}))}});
+const balls=()=>state.ballByBall.map(x=>x.id);
+(async()=>{
+  responses.push(packet(0,'a'));
+  const api=result.useMatchState('m');await wait(1);
+  assert.deepEqual(balls(),['a']);
+  let release;responses.push(new Promise(r=>release=r));
+  const stale=api.refreshScore();
+  responses.push(packet(1,'b'));
+  const scoring=api.saveScore({});
+  await assert.rejects(api.saveScore({}));
+  await scoring;
+  assert.equal(calls[2].name,'dpl55_score');
+  assert.equal(calls[2].args.p_tail,'a');
+  assert.deepEqual(balls(),['a','b']);
+  release(packet(0,'old'));await stale;
+  assert.deepEqual(balls(),['a','b']);
+  responses.push(packet(0,'a'));
+  events.innings();events.matches();await wait(60);
+  assert.equal(calls.length,4);assert.deepEqual(balls(),['a']);
+  responses.push({error:Error('failed')},packet(1,'c'));
+  await assert.rejects(api.saveScore({}));
+  assert.equal(state.isStale,true);
+  await wait(60);assert.deepEqual(balls(),['a','c']);
+  assert.equal(state.isStale,false);
+  assert.throws(()=>result.mergeScore(state,packet(0).data,'another'));
+  assert.throws(()=>result.mergeScore(state,packet(1).data,'m'));
+  responses.push(packet(2,'d'));
+  const now=Date.now;Date.now=()=>now()+25000;check();await wait(1);Date.now=now;
+  assert.deepEqual(balls(),['a','c','d']);
+  cleanup();events.innings();await wait(45);assert.equal(calls.length,7);
+  console.log('PASS: initial load, single save, double-click guard, stale response, undo, coalescing, failure recovery, cross-match guard, cursor guard, missed notification, cleanup');
+})().catch(e=>{console.error(e);process.exitCode=1});
