@@ -26,6 +26,8 @@ type Dialog =
 // Selection states block scoring until resolved (server-side guard too).
 export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
   const snapshot = useMatchState(matchId);
+  const [saveTime,setSaveTime]=useState<{match:string;ms:number}|null>(null);
+  const [preview,setPreview]=useState<{id:string;total:number;wickets:number}|null>(null);
   const [pending, setPending] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -101,16 +103,19 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
     void load().then(()=>{if(active)setDialog({kind});});
     return()=>{active=false};
   },[needsNextBatter,overJustCompleted,needsOpeners,innings?.id,innings?.legal_balls,innings?.wickets_fall,innings?.completed_at,match?.status,loadEligibleBatters,loadEligibleBowlers]);
-  const selectionBlocked = match?.status!=="live" || needsOpeners || needsNextBatter || overJustCompleted || !innings || !!innings.completed_at;
+  const selectionBlocked = snapshot.isStale || match?.status!=="live" || needsOpeners || needsNextBatter || overJustCompleted || !innings || !!innings.completed_at;
 
   // --- actions ----------------------------------------------------------------
   const scoreEvent = async (eventType: string, runs: number, extra: Record<string, unknown> = {}) => {
     if (pending || selectionBlocked || !innings) return;
     setPending(true);
     setLastError(null);
-    const idempotencyKey = crypto.randomUUID();
+    const started=performance.now();
+    setSaveTime(null);
+    setPreview({id:innings.id,total:innings.total_runs+runs,wickets:innings.wickets_fall+Number(eventType==="wicket")});
     try {
-      const { error } = await supabase.rpc("rpc_score_event", {
+      const idempotencyKey = crypto.randomUUID();
+      await snapshot.saveScore({
         p_innings_id: innings.id,
         p_over_number: Math.floor((innings.legal_balls ?? 0) / 6) + 1,
         p_ball_number: ((innings.legal_balls ?? 0) % 6) + 1,
@@ -123,10 +128,11 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         p_idempotency_key: idempotencyKey,
         ...extra,
       });
-      if (error) throw error;
+      setSaveTime({match:matchId,ms:Math.round(performance.now()-started)});
     } catch (err) {
-      setLastError("Save failed — the action was NOT recorded. " + (err as Error).message);
+      setLastError("Save unconfirmed. Check the synced score before retrying. " + (err as Error).message);
     } finally {
+      setPreview(null);
       setPending(false);
     }
   };
@@ -142,6 +148,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         p_idempotency_key: crypto.randomUUID(),
       });
       if (error) throw error;
+      await snapshot.refreshScore();
     } catch (err) {
       setLastError("Gully chance not recorded. " + (err as Error).message);
     } finally {
@@ -156,6 +163,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
     try {
       const { error } = await supabase.rpc("rpc_swap_strike", { p_innings_id: innings.id });
       if (error) throw error;
+      await snapshot.refreshScore();
     } catch (err) {
       setLastError("Swap failed. " + (err as Error).message);
     } finally {
@@ -171,6 +179,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
     try {
       const { error } = await supabase.rpc("rpc_undo_full", { p_match_id: matchId });
       if (error) throw error;
+      await snapshot.refreshScore();
     } catch (err) {
       setLastError("Undo failed: " + (err as Error).message);
     } finally {
@@ -191,6 +200,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         p_as_striker: asStriker,
       });
       if (error) throw error;
+      await snapshot.refreshScore();
       setDialog(null);
     } catch (err) {
       setLastError("Selection failed: " + (err as Error).message);
@@ -208,6 +218,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         p_bowler_id: ids[0],
       });
       if (error) throw error;
+      await snapshot.refreshScore();
       setDialog(null);
     } catch (err) {
       setLastError("Selection failed: " + (err as Error).message);
@@ -227,6 +238,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         p_bowler: ids[2],
       });
       if(error) throw error;
+      await snapshot.refreshScore();
       setDialog(null);
     } catch (err) {
       setLastError("Could not set openers: " + (err as Error).message);
@@ -257,7 +269,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
   };
 
   if (!match) {
-    return <div className="text-center text-white/50 py-12">Loading match state…</div>;
+    return <div className="text-center text-white/50 py-12">{snapshot.isStale ? "Cannot sync match. Check connection and migration 055." : "Loading match state…"}</div>;
   }
 
   const playerName = (id: string | null) =>
@@ -332,7 +344,10 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         <div className="flex justify-between items-center mb-3">
           <div>
             <div className="text-3xl font-display font-bold text-white">
-              {innings?.total_runs ?? 0}/{innings?.wickets_fall ?? 0}
+              {preview && preview.id===innings?.id
+                ? <span className="text-amber-300">{preview.total}/{preview.wickets} <small className="text-xs">Saving…</small></span>
+                : <>{innings?.total_runs ?? 0}/{innings?.wickets_fall ?? 0}</>}
+              {snapshot.isStale && <small className="text-sm text-amber-300"> Reconnecting…</small>}
             </div>
             <div className="text-white/50 text-sm">{overs} overs · CRR {crr.toFixed(2)}</div>
           </div>
@@ -445,6 +460,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
       <div className="text-center text-white/30 text-xs mt-3">
         {snapshot.connectionStatus === "connected" ? "● Live sync" :
          snapshot.connectionStatus === "reconnecting" ? "◐ Reconnecting…" : "○ Offline"}
+        {saveTime?.match===matchId && !pending && ` · Last ball saved in ${saveTime.ms} ms`}
         {snapshot.lastSynced && ` · Synced ${new Date(snapshot.lastSynced).toLocaleTimeString()}`}
       </div>
 
@@ -494,7 +510,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         onClose={() => setDialog(null)}
       />
 
-      {dialog?.kind==='fielding_dismissal'&&<div className="fixed inset-0 z-[95] bg-black/80 flex items-center justify-center p-4"><div role="dialog" aria-modal="true" className="w-full max-w-md rounded-xl bg-[#18202d] p-5 space-y-4"><h2 className="text-xl font-bold text-white">{dialog.awardType==='catch'?'Caught out':'Stumped'}</h2><label className="block text-white">Dismissed batter<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={dismissed} onChange={e=>setDismissed(e.target.value)}>{[striker,nonStriker].filter(Boolean).map(id=><option key={id} value={id}>{creaseNames[id]||id} {id===striker?'(striker)':'(non-striker)'}</option>)}</select></label><label className="block text-white">Fielder<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={fielder} onChange={e=>setFielder(e.target.value)}><option value="">Choose fielder</option>{fielders.map(p=><option key={p.player_id} value={p.player_id}>{p.full_name}</option>)}</select></label><p className="text-white/60 text-sm">The wicket is credited to the bowler, and 10 MVP fielding points go to the selected fielder.</p><div className="flex gap-3"><button className="bg-white/10 p-3 rounded" onClick={()=>setDialog(null)}>Cancel</button><button disabled={!fielder||!dismissed||pending||selectionBlocked} className="bg-amber-500 text-black p-3 rounded font-bold disabled:opacity-40" onClick={()=>{const kind=dialog.awardType;setDialog(null);void scoreEvent('wicket',0,{p_dismissal_flag:true,p_dismissal_type:'simple_out',p_fielder_involved:fielder,p_runs_scored:{legal_balls:0,extras:0,dismissed_player_id:dismissed,fielding_award_type:kind}})}}>Confirm dismissal</button></div></div></div>}
+      {dialog?.kind==='fielding_dismissal'&&<div className="fixed inset-0 z-[95] bg-black/80 flex items-center justify-center p-4"><div role="dialog" aria-modal="true" className="w-full max-w-md rounded-xl bg-[#18202d] p-5 space-y-4"><h2 className="text-xl font-bold text-white">{dialog.awardType==='catch'?'Caught out':'Stumped'}</h2><label className="block text-white">Dismissed batter · {creaseNames[striker]||striker} (striker)</label><label className="block text-white">Fielder<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={fielder} onChange={e=>setFielder(e.target.value)}><option value="">Choose fielder</option>{fielders.map(p=><option key={p.player_id} value={p.player_id}>{p.full_name}</option>)}</select></label><p className="text-white/60 text-sm">The wicket is credited to the bowler, and 10 MVP fielding points go to the selected fielder.</p><div className="flex gap-3"><button className="bg-white/10 p-3 rounded" onClick={()=>setDialog(null)}>Cancel</button><button disabled={!fielder||!dismissed||pending||selectionBlocked} className="bg-amber-500 text-black p-3 rounded font-bold disabled:opacity-40" onClick={()=>{const kind=dialog.awardType;setDialog(null);void scoreEvent('wicket',0,{p_dismissal_flag:true,p_dismissal_type:'simple_out',p_fielder_involved:fielder,p_runs_scored:{legal_balls:0,extras:0,dismissed_player_id:dismissed,fielding_award_type:kind}})}}>Confirm dismissal</button></div></div></div>}
       {dialog?.kind==='run_out'&&<div className="fixed inset-0 z-[95] bg-black/80 flex items-center justify-center p-4"><div role="dialog" aria-modal="true" className="w-full max-w-md rounded-xl bg-[#18202d] p-5 space-y-4"><h2 className="text-xl font-bold text-white">Run out</h2><label className="block text-white">Dismissed batter<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={dismissed} onChange={e=>setDismissed(e.target.value)}>{[striker,nonStriker].filter(Boolean).map(id=><option key={id} value={id}>{creaseNames[id]||id} {id===striker?'(striker)':'(non-striker)'}</option>)}</select></label><label className="block text-white">Run out by<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={fielder} onChange={e=>setFielder(e.target.value)}><option value="">Choose fielder</option>{fielders.map(p=><option key={p.player_id} value={p.player_id}>{p.full_name}</option>)}</select></label><fieldset disabled={pending}><legend className="text-white mb-2">Completed runs before run out</legend><div className="grid grid-cols-4 gap-2">{[0,1,2,3].map(n=><button type="button" key={n} aria-pressed={runOutRuns===n} onClick={()=>setRunOutRuns(n)} className={`p-3 rounded border font-bold ${runOutRuns===n?'bg-orange-600 border-orange-300 text-white':'bg-white/10 border-white/20 text-white'}`}>{n}</button>)}</div></fieldset><p className="text-white/60 text-sm">{runOutRuns} completed runs + 1 wicket. Runs credited to the original striker.</p><div className="flex gap-3"><button className="bg-white/10 p-3 rounded" onClick={()=>setDialog(null)}>Cancel</button><button disabled={!fielder||!dismissed||pending||selectionBlocked} className="bg-orange-600 p-3 rounded disabled:opacity-40" onClick={()=>{setDialog(null);void scoreEvent('wicket',runOutRuns,{p_dismissal_type:'run_out',p_fielder_involved:fielder,p_runs_scored:{dismissed_player_id:dismissed}})}}>Confirm run out</button></div></div></div>}
     </div><SoundDeck /></div></div>
   );

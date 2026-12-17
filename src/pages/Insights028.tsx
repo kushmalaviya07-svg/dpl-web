@@ -17,7 +17,7 @@ export function MVP028(){
   const [batting,bowling,fielding,players,matches,innings]=await Promise.all([
    get(supabase.from('batting').select('player_id,runs,fours,sixes,innings_id')),
    get(supabase.from('bowling').select('bowler_id,wickets,maidens,innings_id')),
-   get(supabase.from('ball_by_ball').select('innings_id,fielder_involved,dismissal_flag,dismissal_type,runs_scored')),
+   get(supabase.from('ball_by_ball').select('innings_id,fielder_involved,dismissal_flag,dismissal_type,runs_scored').eq('dismissal_flag',true)),
    get(supabase.from('players').select('id,full_name')),
    get(supabase.from('matches').select('id').eq('status','completed')),
    get(supabase.from('innings').select('id,match_id'))
