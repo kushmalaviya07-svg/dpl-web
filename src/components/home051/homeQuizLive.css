@@ -1,0 +1,36 @@
+.dpl62-quiz-live {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  width: min(1200px, calc(100% - 32px));
+  margin: 16px auto;
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid #eac16a90;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 95% 0%, #533914 0%, transparent 65%), linear-gradient(120deg, #13251f, #121713 60%, #272012);
+  color: #fff5dd;
+  box-shadow: 0 8px 30px #0004, inset 0 0 32px #eac16a0b;
+}
+.dpl62-quiz-copy { flex: 1 1 260px; min-width: 0; }
+.dpl62-quiz-status { display: flex; gap: 8px; align-items: center; color: #a9f9a9; font-size: 12px; font-weight: 800; letter-spacing: .09em; }
+.dpl62-quiz-status span { width: 9px; height: 9px; flex: 0 0 9px; background: #65ef91; border-radius: 50%; box-shadow: 0 0 0 4px #65ef9120; animation: dpl62-quiz-pulse 1.8s ease-in-out infinite; }
+@keyframes dpl62-quiz-pulse { 50% { box-shadow: 0 0 0 7px #65ef9100; } }
+.dpl62-quiz-live h2 { display: flex; align-items: center; gap: 8px; color: #ffda86; font-size: clamp(21px, 3vw, 30px); line-height: 1.35; margin: 8px 0 4px; font-weight: 800; }
+.dpl62-quiz-live h2 svg { flex: 0 0 auto; }
+.dpl62-quiz-live p { color: #e4dfd3; margin: 0; font-size: 14px; line-height: 1.5; }
+.dpl62-quiz-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.dpl62-quiz-clock { display: grid; gap: 3px; min-width: 92px; text-align: center; }
+.dpl62-quiz-clock span { display: flex; justify-content: center; align-items: center; gap: 5px; font-size: 12px; color: #e4dfd3; }
+.dpl62-quiz-clock strong { font-variant-numeric: tabular-nums; color: #fff; font-size: 29px; line-height: 1.12; }
+.dpl62-quiz-live .dpl62-quiz-link { display: inline-flex; align-items: center; justify-content: center; gap: 9px; box-sizing: border-box; min-height: 48px; padding: 12px 18px; background: #f6ce79; color: #241a0a; font-weight: 800; text-decoration: none; border-radius: 10px; line-height: 1.4; }
+.dpl62-quiz-live .dpl62-quiz-link:hover { background: #ffe5a6; }
+.dpl62-quiz-live .dpl62-quiz-link:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@media (max-width: 600px) {
+  .dpl62-quiz-live { gap: 14px; }
+  .dpl62-quiz-actions { width: 100%; }
+  .dpl62-quiz-link { flex: 1 1 152px; }
+}
+@media (prefers-reduced-motion: reduce) { .dpl62-quiz-status span { animation: none; } }
