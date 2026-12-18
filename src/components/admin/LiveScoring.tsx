@@ -16,7 +16,10 @@ interface LiveScoringProps {
   matchId: string;
 }
 
+const slotLabels = {bowler:"bowler", striker:"striker", non_striker:"non-striker"};
+type PlayerSlot = keyof typeof slotLabels;
 type Dialog =
+  | {kind:"correct";slot:PlayerSlot;previous:string;choices:SelectablePlayer[];inning:string;version:string}
   | { kind: "next_batter" }
   | { kind: "next_bowler" }
   | { kind: "openers" }
@@ -113,6 +116,53 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
     return()=>{active=false};
   },[needsNextBatter,overJustCompleted,needsOpeners,innings?.id,innings?.legal_balls,innings?.wickets_fall,innings?.completed_at,match?.status,loadEligibleBatters,loadEligibleBowlers]);
   const selectionBlocked = snapshot.isStale || match?.status!=="live" || needsOpeners || needsNextBatter || overJustCompleted || !innings || !!innings.completed_at;
+
+  const deliveries = snapshot.ballByBall.filter(b=>b.innings_id===innings?.id && b.event_type!=="strike_swap");
+  const canEditBowler = !overJustCompleted && innings?.legal_balls%6===0 &&
+    !deliveries.some(b=>b.over_number>=nextBowlingOver);
+  const usedBatter = (id:string)=>deliveries.some(b=>b.batsman_id===id||b.non_striker_id===id);
+
+  async function openCorrection(slot:PlayerSlot,previous:string) {
+    if(pending||dialog||!innings||snapshot.isStale)return;
+    setPending(true);
+    setLastError(null);
+    try {
+      const bowling=slot==="bowler";
+      const {data,error}=await supabase.rpc(bowling?"rpc_get_eligible_bowlers":"rpc_get_eligible_batters",{p_innings_id:innings.id});
+      if(error)throw error;
+      const choices=((data||[]) as SelectablePlayer[]).filter(p=>{
+        if(p.player_id===previous)return false;
+        if(!bowling)return !p.is_out&&!usedBatter(p.player_id);
+        return (nextBowlingOver===1||!p.limit_reached)&&
+          !deliveries.some(b=>b.over_number===nextBowlingOver-1&&b.bowler_id===p.player_id);
+      }).map(p=>({...p,is_consecutive:false,limit_reached:false}));
+      if(!choices.length)throw Error("No other eligible player for this selection.");
+      setDialog({kind:"correct",slot,previous,choices,inning:innings.id,version:innings.updated_at});
+    } catch(e){setLastError((e as Error).message);}
+    finally {setPending(false);}
+  }
+
+  async function saveCorrection(ids:string[]) {
+    if(pending||dialog?.kind!=="correct"||!ids[0])return;
+    setPending(true);
+    setDialog(null);
+    try {
+      const {error}=await supabase.rpc("dpl65_correct_player",{
+        p_innings:dialog.inning,p_slot:dialog.slot,p_previous:dialog.previous,
+        p_player:ids[0],p_version:dialog.version
+      });
+      if(error)throw error;
+    } catch(e){setLastError("Player change failed: "+(e as Error).message);}
+    finally {try {await snapshot.refreshScore();} finally {setPending(false);}}
+  }
+
+  function editButton(slot:PlayerSlot,id:string){
+    if(!id||!innings||innings.completed_at||match?.status!=="live")return null;
+    if(slot==="bowler"?!canEditBowler:usedBatter(id))return null;
+    return <button type="button" disabled={pending||!!dialog||snapshot.isStale}
+      className="mt-2 rounded-lg border border-amber-300/50 px-3 py-2 text-xs font-bold text-amber-200 disabled:opacity-50"
+      onClick={()=>openCorrection(slot,id)}>Edit {slotLabels[slot]}</button>;
+  }
 
   // --- actions ----------------------------------------------------------------
   const scoreEvent = async (eventType: string, runs: number, extra: Record<string, unknown> = {}) => {
@@ -413,17 +463,22 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         <div>
           <div className="text-white/40 text-xs">STRIKER</div>
           <div className="text-white font-medium">{creaseName(striker) || "— select —"}</div>{striker&&<p className="text-white/60">{batterFigures(striker)}</p>}
+          {editButton("striker",striker)}
         </div>
         <div>
           <div className="text-white/40 text-xs">NON-STRIKER</div>
           <div className="text-white font-medium">{creaseName(nonStriker) || "— select —"}</div>{nonStriker&&<p className="text-white/60">{batterFigures(nonStriker)}</p>}
+          {editButton("non_striker",nonStriker)}
         </div>
         <div className="col-span-2">
           <div className="text-white/40 text-xs">BOWLER</div>
           <div className="text-white font-medium">{creaseName(bowler) || "— select —"}</div>{bowler&&<p className="text-white/60">{formatOvers(bowlerFigures?.legal_balls??0)} overs · {bowlerFigures?.runs_conceded??0} runs · {bowlerFigures?.wickets??0} wickets</p>}
+          {editButton("bowler",bowler)}
         </div>
       </div>
 
+      {innings && !innings.completed_at && match.status==="live" && deliveries.length>0 &&
+        <p className="mb-3 text-xs text-white/70">Edit new selections before the next delivery. If a wrong player was recorded, use Undo for the affected balls first.</p>}
       {match.status==="live"&&<div className="flex items-center gap-3 mb-3 text-sm">
         <button type="button" aria-pressed={keys} onClick={()=>setKeys(v=>!v)}
           className={keys?"rounded-lg bg-lime-300 text-black px-3 py-2":"rounded-lg bg-white/10 px-3 py-2"}>
@@ -526,6 +581,12 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
       )}
 
       {/* ============ DIALOGS ============ */}
+      {dialog?.kind==="correct" && <PlayerSelectDialog
+        open title={"Edit "+slotLabels[dialog.slot]}
+        subtitle={"Replacing "+creaseName(dialog.previous)+" · Earlier scores stay unchanged"}
+        players={dialog.choices} accentColor={accent} confirmLabel="Save change"
+        onConfirm={saveCorrection} onClose={()=>setDialog(null)}
+      />}
       {/* Next batter */}
       <PlayerSelectDialog
         open={dialog?.kind === "next_batter"}
