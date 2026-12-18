@@ -61,7 +61,7 @@ export const AdminDashboard: React.FC = () => {
   React.useEffect(() => {
     if (!user) return;
     void loadAll();
-    if (active !== "dashboard") return;
+    if (active !== "dashboard" && active !== "settings") return;
     const timer = setInterval(loadAll, 3000);
     return () => clearInterval(timer);
   }, [user, active, loadAll]);
@@ -310,7 +310,9 @@ export const AdminDashboard: React.FC = () => {
 
           {active === "quiz" && <FanAdmin036 />}
 
-          {active === "settings" && <SettingsPanel />}
+          {active === "settings" && <SettingsPanel matches={matches} onRestart={async()=>{
+            setSelectedMatchId(null);setTossForm({});await loadAll();
+          }} />}
         </main>
       </div>
     </div>
@@ -358,7 +360,77 @@ const PointsTableAdmin: React.FC = () => {
 };
 
 // ---- Settings: shows real locked tournament config ----
-const SettingsPanel: React.FC = () => {
+type RestartPreview = {
+  id:string; number:number; token:string;
+  innings:{number:number;runs:number;wickets:number;balls:number}[];
+};
+
+function RestartMatch({matches,onRestart}:{matches:any[];onRestart:()=>Promise<void>}) {
+  const [preview,setPreview]=useState<RestartPreview|null>(null);
+  const [phrase,setPhrase]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState("");
+  const protectedMatches=matches.filter(m=>m.status==="completed"||m.result!=null||m.winner!=null);
+  const live=matches.filter(m=>m.status==="live"&&m.result==null&&m.winner==null);
+  const next=matches.find(m=>m.status==="upcoming");
+  const required=preview?"RESTART "+preview.number:"";
+  const selected=preview&&live.some(m=>m.id===preview.id);
+  async function review(id:string){
+    setBusy(true);setMessage("");setPreview(null);setPhrase("");
+    try {
+      const {data,error}=await supabase.rpc("dpl66_restart_match",{p_match:id,p_confirm:null});
+      if(error)throw error;
+      if(!data?.token)throw Error("Preview unavailable. Try again.");
+      setPreview({...data,id});
+    }catch(e){setMessage((e as Error).message);}
+    finally{setBusy(false);}
+  }
+  async function restart(){
+    if(!preview||!selected||busy||phrase!==required)return;
+    if(!window.confirm(`Erase unfinished Match ${preview.number} only? This permanently clears its toss, lineup, substitutions and deliveries. Published results will stay unchanged.`))return;
+    setBusy(true);setMessage("");
+    try {
+      const {data,error}=await supabase.rpc("dpl66_restart_match",{p_match:preview.id,p_confirm:preview.token});
+      if(error)throw error;
+      if(!data?.success)throw Error("Restart unconfirmed. Refresh to check match status.");
+      setMessage(`Match ${data.number} is upcoming again. Open Live Scoring and select the toss to restart.`);
+      await onRestart();
+    }catch(e){setMessage((e as Error).message);}
+    finally{setBusy(false);setPreview(null);setPhrase("");}
+  }
+  return <section className="rounded-2xl border border-lime-300/30 bg-white/5 p-5 space-y-3 text-sm">
+    <h2 className="text-lg font-bold">Restart unfinished match</h2>
+    <p className="font-bold text-lime-300">Protected results · {protectedMatches.length}</p>
+    <div className="space-y-1">{protectedMatches.map(m=>
+      <p key={m.id}>Match {m.match_number} · {m.result||"Completed"}</p>
+    )}</div>
+    <p className="text-white/75">Each published result is protected automatically. Completed scorecards, points, squads and the schedule stay unchanged.</p>
+    {!live.length&&<p>No unfinished live match to erase.{next?" Next up · Match "+next.match_number:""}</p>}
+    {live.map(m=><button type="button" key={m.id} disabled={busy} onClick={()=>review(m.id)}
+      className="w-full rounded-xl border border-amber-300/60 p-3 text-amber-200 font-bold">
+      Review restart · Match {m.match_number}
+    </button>)}
+    {preview&&selected&&<div className="space-y-3 rounded-xl border border-red-400/40 p-4">
+      <strong>Only Match {preview.number} will return to Upcoming.</strong>
+      {preview.innings.length===0?<p>No innings started.</p>:preview.innings.map(i=>
+        <p key={i.number}>Innings {i.number} · {i.runs}/{i.wickets} ({Math.floor(i.balls/6)}.{i.balls%6} overs)</p>)}
+      <p className="text-red-200">The toss, playing lineup, substitutions, deliveries and player figures for this match will be permanently erased.</p>
+      <label className="block">Type <strong>{required}</strong> to confirm
+        <input className="mt-2 w-full rounded-lg bg-black/40 p-3 text-white" value={phrase} disabled={busy}
+          autoComplete="off" onChange={e=>setPhrase(e.target.value)}/>
+      </label>
+      <div className="flex gap-3">
+        <button type="button" disabled={busy} onClick={()=>setPreview(null)} className="p-3">Cancel</button>
+        <button type="button" disabled={busy||phrase!==required} onClick={restart}
+          className="rounded-lg bg-red-600 p-3 font-bold disabled:opacity-40">Restart Match {preview.number}</button>
+      </div>
+    </div>}
+    {busy&&<p role="status">Checking match…</p>}
+    {message&&<p role="status" className="text-amber-200">{message}</p>}
+  </section>;
+}
+
+function SettingsPanel({matches,onRestart}:{matches:any[];onRestart:()=>Promise<void>}) {
   const [t, setT] = useState<any>(null);
   const [resetPhrase, setResetPhrase] = useState("");
   const [resetBusy, setResetBusy] = useState(false);
@@ -419,6 +491,8 @@ const SettingsPanel: React.FC = () => {
         </p>
       </div>
 
+      <RestartMatch matches={matches.filter(m=>m.tournament_id===t.id)} onRestart={onRestart}/>
+      {matches.length>0 && matches.every(m=>m.status!=="completed"&&m.result==null&&m.winner==null) &&
       <section className="rounded-2xl border border-red-500/40 bg-red-950/20 p-5 space-y-3">
         <div>
           <p className="text-red-300 text-xs font-bold tracking-widest uppercase">Danger zone</p>
@@ -435,7 +509,7 @@ const SettingsPanel: React.FC = () => {
           {resetBusy ? "Resetting match data…" : "Reset all match scoring"}
         </button>
         {resetMessage && <p role="status" className={`text-sm ${resetError ? "text-red-300" : "text-green-300"}`}>{resetMessage}</p>}
-      </section>
+      </section>}
     </div>
   );
 };
