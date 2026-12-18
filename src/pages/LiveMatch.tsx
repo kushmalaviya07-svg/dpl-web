@@ -1,3 +1,4 @@
+import {ClosingOver,Face,MatchPulse} from '../matchday/MatchPulse';
 import {LastSix043} from '../components/legends/PlayerLegends';
 import {SponsorSpotlight} from "../components/next/SponsorSpotlight";
 import {useAchievementEvents} from '../components/028/AchievementEvents';
@@ -21,7 +22,11 @@ export const LiveMatch: React.FC = () => {
   const [quota,setQuota]=useState<number|null>(null);
   useEffect(()=>{if(snapshot.match?.tournament_id)void supabase.from("tournaments").select("overs_per_innings").eq("id",snapshot.match.tournament_id).single().then(({data})=>{if(data)setQuota(data.overs_per_innings);});},[snapshot.match?.tournament_id]);
   const [names,setNames]=useState<Record<string,string>>({});
-  useEffect(()=>{supabase.from('players').select('id,full_name').then(({data})=>setNames(Object.fromEntries((data||[]).map(p=>[p.id,p.full_name]))));},[matchId]);
+  const [photos,setPhotos]=useState<Record<string,string>>({});
+  useEffect(()=>{supabase.from('players').select('id,photo_url').then(({data})=>{
+    if(data)setPhotos(Object.fromEntries(data.filter(p=>p.photo_url).map(p=>[p.id,p.photo_url])));
+  });},[]);
+
   const [lineups,setLineups]=useState<{team_id:string;playing_9:string[]}[]>([]);
   const [replacements,setReplacements]=useState<{team_id:string;player_out_id:string;player_in_id:string}[]>([]);
   useEffect(()=>{if(!matchId)return;let active=true;const load=async()=>{const [l,r,n]=await Promise.all([supabase.from('match_teams').select('team_id,playing_9').eq('match_id',matchId),supabase.from('substitutions').select('team_id,player_out_id,player_in_id').eq('match_id',matchId).is('over_number',null),supabase.from('players').select('id,full_name')]);if(active){if(!l.error)setLineups(l.data||[]);if(!r.error)setReplacements(r.data||[]);if(!n.error)setNames(Object.fromEntries((n.data||[]).map(p=>[p.id,p.full_name])));}};void load();const timer=setInterval(load,5000);return()=>{active=false;clearInterval(timer);};},[matchId]);
@@ -55,15 +60,20 @@ export const LiveMatch: React.FC = () => {
   const runsRequired = target ? Math.max(0, target - (innings?.total_runs ?? 0)) : 0;
   const ballsRemaining = Math.max(0, (quota ?? 0) * 6 - (innings?.legal_balls ?? 0));
   const rrr = calculateRRR(runsRequired, ballsRemaining);
+  const heroBall=snapshot.ballByBall.find(b=>b.id===achievement.key);
+  const hero=["FIFTY","HUNDRED"].includes(achievement.event||"")?heroBall?.batsman_id:
+    ["HAT_TRICK","MAIDEN"].includes(achievement.event||"")?heroBall?.bowler_id:null;
+  const maxWickets=(lineups.find(t=>t.team_id===innings?.batting_team_id)?.playing_9?.length||10)-1;
 
   return (
     <div className="dpl-public elite-page">
       <Header />
-      <BroadcastEventOverlay key={achievement.key} event={achievement.event} triggerOnce onComplete={achievement.clear} />
+      <BroadcastEventOverlay portrait={hero&&names[hero]?<div className="pulse-star"><Face name={names[hero]} photo={photos[hero]}/>{names[hero]}</div>:null} key={achievement.key} event={achievement.event} triggerOnce onComplete={achievement.clear} />
       <main className="dpl-section dpl-match-page">
         <p className="dpl-kicker">MATCH CENTRE / MATCH {match.match_number} / {finished?"COMPLETED":bothDone?"INNINGS COMPLETE":inningsDone?"INNINGS BREAK":match.status}</p><h1>{matches.find(m=>m.id===matchId)?.match_teams.map(t=>teams.find(x=>x.id===t.team_id)?.short_name||'TBD').join('  VS  ')||'Match centre'}</h1>
         <AchievementSound event={achievement.event} eventKey={achievement.key}/>
         {inningsDone&&!finished&&<SponsorSpotlight/>}{activeInnings&&<Comment35 balls={snapshot.ballByBall.filter(b=>b.innings_id===innings?.id)}/> }
+        {activeInnings&&quota&&<ClosingOver left={ballsRemaining} need={target?runsRequired:null}/>}
         {/* Score header */}
         <div className="elite-score">
           <div className="flex items-center justify-center gap-6 flex-wrap mb-4">{[battingSide,bowlingSide].map((t,i)=><React.Fragment key={i}>{i===1&&<strong className="text-white/50">VS</strong>}{t&&<div className={`rounded-2xl p-3 min-w-[100px] ${i===0&&activeInnings?'border-2 border-lime-300 bg-lime-300/10 shadow-lg':'border border-white/10'}`}>{t.logo_url&&<img src={t.logo_url} alt="" className="h-20 w-20 object-contain mx-auto"/>}<strong>{t.short_name}</strong><p className="text-xs text-white/60">{innings?(i===0?(activeInnings?'BATTING':'LAST BATTED'):(activeInnings?'FIELDING':'OPPONENT')):'TEAM'}</p></div>}</React.Fragment>)}</div><div className="elite-score-number">
@@ -77,6 +87,7 @@ export const LiveMatch: React.FC = () => {
 
         {activeInnings&&<div className="elite-stat-grid" style={{marginBottom:16}}><section><p className="dpl-kicker">● ON STRIKE</p><h2>{names[innings.striker_id]||'Awaiting batter'}{innings.striker_id?' *':''}</h2><p className="text-lime-300 font-bold">{batterFigures(innings.striker_id)}</p><p className="text-white/60 mt-3">Non-striker: {names[innings.non_striker_id]||'Awaiting batter'}</p><p>{batterFigures(innings.non_striker_id)}</p></section><section><p className="dpl-kicker">{nextBowlerPending?'OVER COMPLETE':'CURRENT BOWLER'}</p><h2>{nextBowlerPending?'Selecting next bowler':names[innings.current_bowler_id]||'Awaiting bowler'}</h2><p className="text-white/70">{nextBowlerPending?"Previous bowler: "+(names[innings.current_bowler_id]||"—")+" · ":""}{formatOvers(bowlerFigures?.legal_balls??0)} overs · {bowlerFigures?.runs_conceded??0} runs · {bowlerFigures?.wickets??0} wickets</p></section></div>}
         {snapshot.innings.length>1&&<div className="flex gap-4 flex-wrap justify-center mb-4">{snapshot.innings.map(i=><div key={i.id} className="rounded-xl border border-white/10 p-3 text-center"><strong>{teams.find(t=>t.id===i.batting_team_id)?.short_name||'Team'} · {i.total_runs}/{i.wickets_fall}</strong><p className="text-white/60 text-sm">{formatOvers(i.legal_balls)} overs</p></div>)}</div>}
+        {innings&&<MatchPulse snapshot={snapshot} names={names} photos={photos} bat={battingSide?.short_name||"Batting"} bowl={bowlingSide?.short_name||"Bowling"} quota={quota} maxWickets={maxWickets}/>}
         {innings&&<LastSix043 balls={snapshot.ballByBall.filter(b=>b.innings_id===innings.id)}/>}
         {/* Match equation */}
         {finished ? <div className="rounded-xl border border-lime-300 p-5 text-center text-lime-300 font-bold text-xl mb-4">{match.result||"Match completed"}</div> : bothDone ? <div className="rounded-xl border border-amber-300 p-4 text-center mb-4">Innings complete · awaiting Finish Match</div> : inningsDone ? <div className="p-4 text-center">Innings break</div> : null}
