@@ -54,8 +54,6 @@ export const LiveMatch: React.FC = () => {
   const bowlingSide = teams.find(t=>t.id===(innings?.bowling_team_id||fixtureTeams[1]?.team_id));
   const batterFigures=(id:string)=>{const b=snapshot.batting.find(x=>x.innings_id===innings?.id&&x.player_id===id);return `${b?.runs??0} runs (${b?.balls??0} balls)`;};
   const bowlerFigures=snapshot.bowling.find(x=>x.innings_id===innings?.id&&x.bowler_id===innings?.current_bowler_id);
-  const overs = formatOvers(innings?.legal_balls ?? 0);
-  const crr = calculateCRR(innings?.total_runs ?? 0, innings?.legal_balls ?? 0);
   const target = innings?.target;
   const runsRequired = target ? Math.max(0, target - (innings?.total_runs ?? 0)) : 0;
   const ballsRemaining = Math.max(0, (quota ?? 0) * 6 - (innings?.legal_balls ?? 0));
@@ -75,20 +73,33 @@ export const LiveMatch: React.FC = () => {
         {inningsDone&&!finished&&<SponsorSpotlight/>}{activeInnings&&<Comment35 balls={snapshot.ballByBall.filter(b=>b.innings_id===innings?.id)}/> }
         {activeInnings&&quota&&<ClosingOver left={ballsRemaining} need={target?runsRequired:null}/>}
         {/* Score header */}
-        <div className="elite-score">
-          <div className="flex items-center justify-center gap-6 flex-wrap mb-4">{[battingSide,bowlingSide].map((t,i)=><React.Fragment key={i}>{i===1&&<strong className="text-white/50">VS</strong>}{t&&<div className={`rounded-2xl p-3 min-w-[100px] ${i===0&&activeInnings?'border-2 border-lime-300 bg-lime-300/10 shadow-lg':'border border-white/10'}`}>{t.logo_url&&<img src={t.logo_url} alt="" className="h-20 w-20 object-contain mx-auto"/>}<strong>{t.short_name}</strong><p className="text-xs text-white/60">{innings?(i===0?(activeInnings?'BATTING':'LAST BATTED'):(activeInnings?'FIELDING':'OPPONENT')):'TEAM'}</p></div>}</React.Fragment>)}</div><div className="elite-score-number">
-            {innings?`${innings.total_runs??0}/${innings.wickets_fall??0}`:"Yet to bat"}
+        <div className="elite-score" style={{padding:12}}>
+          <div className="grid grid-cols-2 gap-2">
+            {[battingSide,bowlingSide].map((team,index)=>{
+              const side=snapshot.innings.length===2?snapshot.innings[index]:index===0?innings:null;
+              const club=side?teams.find(t=>t.id===side.batting_team_id):team;
+              const live=!!activeInnings && side?.id===innings?.id;
+              return <button type="button" key={index} disabled={!side}
+                onClick={()=>document.getElementById('card-'+side.id)?.scrollIntoView({block:'start'})}
+                className={'rounded-2xl border py-4 px-1 '+(live?'border-lime-300 bg-lime-300/10':'border-white/15 bg-black/20')}>
+                <span className="flex flex-wrap items-center justify-center gap-2 font-bold">
+                  {club?.logo_url&&<img className="h-10 w-10 object-contain" src={club.logo_url} alt=""/>}
+                  {club?.short_name||'…'}
+                </span>
+                <span className={live?'text-lime-300 text-xs':'text-white/70 text-xs'}>
+                  {live?'● BATTING':side?('INNINGS '+side.inning_number):activeInnings?'FIELDING':'YET TO BAT'}
+                </span>
+                {side && <>
+                  <strong className="block tabular-nums text-amber-200" style={{fontSize:'clamp(28px,7vw,52px)'}}>{side.total_runs}/{side.wickets_fall}</strong>
+                  <span className="block text-xs text-white/80">{formatOvers(side.legal_balls)} ov · CRR {calculateCRR(side.total_runs,side.legal_balls).toFixed(2)}</span>
+                  <span className="block mt-2 text-xs font-bold text-amber-200">Scorecard ↓</span>
+                </>}
+              </button>;
+            })}
           </div>
-          <div className="text-white/60">
-            {overs} overs · CRR {crr.toFixed(2)}
-            {target && activeInnings && quota!=null && ` · RRR ${rrr.toFixed(2)}`}
-          </div>
+          {activeInnings && target && quota!=null && <p className="mt-3">Target {target} · RRR {rrr.toFixed(2)}</p>}
         </div>
-
         {activeInnings&&<div className="elite-stat-grid" style={{marginBottom:16}}><section><p className="dpl-kicker">● ON STRIKE</p><h2>{names[innings.striker_id]||'Awaiting batter'}{innings.striker_id?' *':''}</h2><p className="text-lime-300 font-bold">{batterFigures(innings.striker_id)}</p><p className="text-white/60 mt-3">Non-striker: {names[innings.non_striker_id]||'Awaiting batter'}</p><p>{batterFigures(innings.non_striker_id)}</p></section><section><p className="dpl-kicker">{nextBowlerPending?'OVER COMPLETE':'CURRENT BOWLER'}</p><h2>{nextBowlerPending?'Selecting next bowler':names[innings.current_bowler_id]||'Awaiting bowler'}</h2><p className="text-white/70">{nextBowlerPending?"Previous bowler: "+(names[innings.current_bowler_id]||"—")+" · ":""}{formatOvers(bowlerFigures?.legal_balls??0)} overs · {bowlerFigures?.runs_conceded??0} runs · {bowlerFigures?.wickets??0} wickets</p></section></div>}
-        {snapshot.innings.length>1&&<div className="flex gap-4 flex-wrap justify-center mb-4">{snapshot.innings.map(i=><div key={i.id} className="rounded-xl border border-white/10 p-3 text-center"><strong>{teams.find(t=>t.id===i.batting_team_id)?.short_name||'Team'} · {i.total_runs}/{i.wickets_fall}</strong><p className="text-white/60 text-sm">{formatOvers(i.legal_balls)} overs</p></div>)}</div>}
-        {innings&&<MatchPulse snapshot={snapshot} names={names} photos={photos} bat={battingSide?.short_name||"Batting"} bowl={bowlingSide?.short_name||"Bowling"} quota={quota} maxWickets={maxWickets}/>}
-        {innings&&<LastSix043 balls={snapshot.ballByBall.filter(b=>b.innings_id===innings.id)}/>}
         {/* Match equation */}
         {finished ? <div className="rounded-xl border border-lime-300 p-5 text-center text-lime-300 font-bold text-xl mb-4">{match.result||"Match completed"}</div> : bothDone ? <div className="rounded-xl border border-amber-300 p-4 text-center mb-4">Innings complete · awaiting Finish Match</div> : inningsDone ? <div className="p-4 text-center">Innings break</div> : null}
         {target && activeInnings && quota!=null && (
@@ -99,38 +110,17 @@ export const LiveMatch: React.FC = () => {
           </div>
         )}
 
-        {innings&&<div className="elite-stat-grid"><section><h2>Batting</h2><div className="overflow-x-auto"><table><thead><tr>{['Batter','R','B','4s','6s','SR'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{snapshot.batting.filter(b=>b.innings_id===innings.id).map(b=><tr key={b.id}><td><Link to={'/player/'+b.player_id}>{names[b.player_id]||'Player'}</Link>{b.is_out?' · out':activeInnings&&b.player_id===innings.striker_id?' * · ON STRIKE':activeInnings&&b.player_id===innings.non_striker_id?' · Non-striker':''}</td><td>{b.runs}</td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{Number(b.strike_rate||0).toFixed(1)}</td></tr>)}</tbody></table></div></section><section><h2>Bowling</h2><div className="overflow-x-auto"><table><thead><tr>{['Bowler','O','R','W'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{snapshot.bowling.filter(b=>b.innings_id===innings.id).map(b=><tr key={b.id}><td><Link to={'/player/'+b.bowler_id}>{names[b.bowler_id]||'Player'}</Link></td><td>{formatOvers(b.legal_balls||0)}</td><td>{b.runs_conceded}</td><td>{b.wickets}</td></tr>)}</tbody></table></div></section></div>}
+        {snapshot.innings.length>0 && <div>
+          <h2 className="mb-4 text-xl font-bold">Full scorecard</h2>
+          {(activeInnings?[...snapshot.innings].reverse():snapshot.innings).map(side=>
+            <InningsCard key={side.id} side={side} snapshot={snapshot} names={names} teams={teams}/>
+          )}
+        </div>}
+        {innings&&<MatchPulse snapshot={snapshot} names={names} photos={photos} bat={battingSide?.short_name||"Batting"} bowl={bowlingSide?.short_name||"Bowling"} quota={quota} maxWickets={maxWickets}/>}
+        {innings&&<LastSix043 balls={snapshot.ballByBall.filter(b=>b.innings_id===innings.id)}/>}
         {lineups.some(l=>l.playing_9?.length>0)&&<details className="bg-graphite/50 border border-white/10 rounded-xl p-4 mb-4"><summary className="cursor-pointer font-bold text-white">Match lineups</summary><div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">{lineups.map(l=><section key={l.team_id}><h3 className="font-bold text-lime-300">{teams.find(t=>t.id===l.team_id)?.short_name} · {l.playing_9?.length||0} playing</h3>{(l.playing_9||[]).map(id=>{const r=replacements.find(x=>x.team_id===l.team_id&&x.player_in_id===id);return <p key={id} className="text-sm py-1">{names[id]||'Player'}{r&&<span className="text-amber-300"> · replaces {names[r.player_out_id]||'unavailable player'}</span>}</p>})}</section>)}</div></details>}
         <FanPoll key={match.id+"-winner"} kind="winner" scopeId={match.id} closed={finished||bothDone}/>{finished&&<FanPoll key={match.id+"-pom"} kind="audience_pom" scopeId={match.id}/>}
         <MatchInsights snapshot={snapshot} names={names} teams={teams} quota={quota}/>
-        {/* Live ball-by-ball commentary */}
-        <div className="bg-graphite/50 border border-white/10 rounded-xl p-4">
-          <h3 className="font-display text-lg font-bold text-white mb-3">Ball-by-Ball</h3>
-          <div className="space-y-2 max-h-96 overflow-y-auto">
-            {[...snapshot.ballByBall].reverse().slice(0, 20).map((ball) => (
-              <div key={ball.id} className="flex items-center justify-between py-2 border-b border-white/5">
-                <span className="text-white/50 text-sm">
-                  {ball.over_number}.{ball.ball_number}
-                </span>
-                <span className={`font-semibold ${
-                  ball.event_type === 'four' ? 'text-amber-300' :
-                  ball.event_type === 'six' ? 'text-ember' :
-                  ball.event_type === 'wicket' ? 'text-red-400' :
-                  'text-white/80'
-                }`}>
-                  {ball.event_type === 'dot' ? 'DOT' :
-                   ball.event_type === 'four' ? 'FOUR' :
-                   ball.event_type === 'six' ? 'SIX' :
-                   ball.event_type === 'wicket' ? (ball.dismissal_type==='run_out'?`RUN OUT · ${names[ball.runs_scored?.dismissed_player_id||ball.batsman_id]||'Batter'} (${names[ball.fielder_involved]||'Fielder'})`:'WICKET') :
-                   ball.event_type === 'wide' ? 'WIDE' :
-                   ball.event_type === 'no_ball' ? 'NO BALL' :
-                   ball.event_type === "free_run" ? "#1 (FREE)" : ball.event_type === "gully_chance" ? "GULLY · 0" : `${ball.batsman_scored_runs} RUN${ball.batsman_scored_runs === 1 ? '' : 'S'}`}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
         {/* Sync status */}
         <div className="text-center text-white/30 text-xs mt-4">
           {snapshot.connectionStatus === 'connected' ? (activeInnings?'● Live':'● Connected') :
@@ -144,3 +134,74 @@ export const LiveMatch: React.FC = () => {
 };
 
 function Comment35({balls}:{balls:any[]}){const b=[...balls].filter(b=>b.event_type!=='strike_swap').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0];if(!b)return null;const lines:Record<string,string[]>={free_run:['ફ્રી રન! એક રન મળ્યો, ઓવર પૂરી ન થાય ત્યાં સુધી સ્ટ્રાઇક યથાવત્.'],six:['બોલ તો જાણે ફરવા નીકળ્યો!','આ શોટ માટે તો તાળીઓ બને!'],four:['વાહ! બાઉન્ડ્રી સુધી સીધી સફર.','ગેપ મળી ગયો, ચાર રન આવ્યા!'],wicket:['હવે મેચમાં નવો વળાંક!','વિકેટ પડી, હવે આગળની રમત રસપ્રદ!'],runout:['દોડમાં ગડબડ થઈ ગઈ!','ક્રિકેટમાં એક સેકન્ડ પણ કિંમતી!'],dot:['બોલરનો સરસ જવાબ!','હજુ રમત બાકી છે ભાઈ!'],over:['ઓવર પૂરી, હવે નવી રણનીતિ!','છ બોલ પૂરા, નવી શરૂઆત!']};const key=b.dismissal_type==='run_out'?'runout':b.dismissal_flag?'wicket':b.batsman_scored_runs===6&&b.boundary_flag?'six':b.batsman_scored_runs===4&&b.boundary_flag?'four':b.event_type==='free_run'?'free_run':b.over_complete?'over':b.event_type==='dot'?'dot':'';const choices=lines[key];if(!choices)return null;return <div className="ne-comment"><small>DEVADHIRAJ / ગુજરાતી કોમેન્ટ્રી</small><p>{choices[(Number(b.over_number||0)*6+Number(b.ball_number||0))%choices.length]}</p></div>}
+
+export function InningsCard({side,snapshot,teams,names}:{
+  side:any; snapshot:import('../hooks/useMatchState').MatchSnapshot;
+  teams:import('../hooks/usePublicFixtures').PublicTeam[]; names:Record<string,string>;
+}) {
+  const club=(id:string)=>teams.find(t=>t.id===id)?.short_name||'…';
+  const active=snapshot.match.status==='live'&&!side.completed_at;
+  const balls=snapshot.ballByBall.filter(b=>b.innings_id===side.id && b.event_type!=='strike_swap');
+  const order=new Set<string>();
+  for(const b of balls){
+    order.add(b.batsman_id);
+    order.add(b.non_striker_id);
+  }
+  const batting=snapshot.batting.filter(b=>b.innings_id===side.id);
+  batting.forEach(b=>order.add(b.player_id));
+  if(active){order.add(side.striker_id);order.add(side.non_striker_id);}
+  const bowling=snapshot.bowling.filter(b=>b.innings_id===side.id)
+    .sort((a,b)=>balls.findIndex(x=>x.bowler_id===a.bowler_id)-balls.findIndex(x=>x.bowler_id===b.bowler_id));
+  const rate=(runs:number,n:number,k:number)=>n>0?(runs*k/n).toFixed(2):'–';
+  return <article id={'card-'+side.id} className="mb-6 scroll-mt-24">
+    <div className="flex flex-wrap justify-between items-center gap-2 rounded-xl border border-amber-300/30 bg-amber-300/5 p-4">
+      <div><p className="text-xs uppercase tracking-widest text-amber-200">Innings {side.inning_number} {active?' · Live':''}</p>
+        <strong className="text-xl">{club(side.batting_team_id)} {side.total_runs}/{side.wickets_fall}</strong></div>
+      <div className="text-sm">{formatOvers(side.legal_balls)} overs · Extras {side.extras_total??0}</div>
+    </div>
+    <div className="elite-stat-grid">
+      <section style={{padding:12}}>
+        <h2>{club(side.batting_team_id)} batting</h2>
+        <div className="overflow-x-auto"><table><thead><tr>
+          {['Batter','R','B','4s','6s','SR'].map(x=><th key={x}>{x}</th>)}
+        </tr></thead><tbody>
+          {[...order].filter(Boolean).map(id=>{
+            const b=batting.find(row=>row.player_id===id);
+            const status=b?.is_out?(b.dismissal_type==='run_out'?'Run out':b.dismissal_type==='simple_out'?'Out':b.dismissal_type?.replace(/_/g,' ')||'Out')
+              :active&&id===side.striker_id?'On strike':active&&id===side.non_striker_id?'Non-striker':'Not out';
+            return <tr key={id}>
+              <td style={{whiteSpace:'normal',minWidth:90}}><Link to={'/player/'+id}>{names[id]||'Player'}</Link>
+                <small className={'block capitalize '+(b?.is_out?'text-white/60':'text-lime-300')}>{status}</small></td>
+              <td><strong>{b?.runs??0}</strong></td><td>{b?.balls??0}</td><td>{b?.fours??0}</td><td>{b?.sixes??0}</td><td>{rate(b?.runs,b?.balls,100)}</td>
+            </tr>;
+          })}
+        </tbody></table></div>
+      </section>
+      <section style={{padding:12}}>
+        <h2>{club(side.bowling_team_id)} bowling</h2>
+        <div className="overflow-x-auto"><table><thead><tr>
+          {['Bowler','O','R','W','Econ'].map(x=><th key={x}>{x}</th>)}
+        </tr></thead><tbody>
+          {bowling.map(b=><tr key={b.bowler_id}>
+            <td style={{whiteSpace:'normal',minWidth:90}}><Link to={'/player/'+b.bowler_id}>{names[b.bowler_id]||'Player'}</Link></td>
+            <td>{formatOvers(b.legal_balls)}</td><td>{b.runs_conceded}</td><td><strong>{b.wickets}</strong></td><td>{rate(b.runs_conceded,b.legal_balls,6)}</td>
+          </tr>)}
+        </tbody></table></div>
+        {!bowling.length&&<p className="text-sm text-white/60">Awaiting first delivery</p>}
+      </section>
+    </div>
+    <details className="rounded-xl border border-white/15 p-4">
+      <summary className="cursor-pointer font-bold">{club(side.batting_team_id)} ball-by-ball · Newest first</summary>
+      <div className="max-h-80 overflow-y-auto">
+        {[...balls].reverse().map(b=><div key={b.id} className="flex items-center justify-between gap-3 py-2 text-sm border-b border-white/10">
+          <span className="text-white/60">Over {b.over_number} · Ball {b.ball_number}</span>
+          <span className="flex-1">{names[b.bowler_id]} to {names[b.batsman_id]}</span>
+          <strong className={b.dismissal_flag?'text-red-300':'text-amber-200'}>
+            {b.dismissal_flag?(b.dismissal_type==='run_out'?'Run out':'Wicket'):(b.event_type==='gully_chance'?'Gully':b.event_type.replace(/_/g,' '))}
+            {' · '}{Number(b.batsman_scored_runs||0)+Number(b.runs_scored?.extras||0)}
+          </strong>
+        </div>)}
+      </div>
+    </details>
+  </article>;
+}
