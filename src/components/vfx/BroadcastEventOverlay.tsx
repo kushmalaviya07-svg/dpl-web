@@ -35,13 +35,14 @@ const eventConfig: Record<VFXEvent, { duration: number; label: string; accent: s
 
 interface Props {
   event: VFXEvent | null;
+  portrait?: React.ReactNode;
   triggerOnce?: boolean;
   onComplete?: () => void;
 }
 
 // Broadcast overlay: renders event-driven cinematic animation
 // Only renders NEWLY COMMITTED events (parent controls event lifecycle).
-export const BroadcastEventOverlay: React.FC<Props> = ({ event, triggerOnce = true, onComplete }) => {
+export const BroadcastEventOverlay: React.FC<Props> = ({ event, portrait, triggerOnce = true, onComplete }) => {
   const [visible, setVisible] = useState(false);
   const { applyDuration, reducedMotion } = useMotionSettings();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -96,6 +97,7 @@ export const BroadcastEventOverlay: React.FC<Props> = ({ event, triggerOnce = tr
           exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 1.4 }}
           transition={{ duration: reducedMotion ? 0.15 : 0.35, ease: [0.34, 1.56, 0.64, 1] }}
         >
+          {portrait}
           <span style={{ fontSize: "clamp(3rem, 10vw, 8rem)", letterSpacing: "0.04em" }}>
             {config.label}
           </span>

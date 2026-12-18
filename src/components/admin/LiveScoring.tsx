@@ -1,3 +1,5 @@
+import { shortcut, alerts } from "../../matchday/metrics";
+import { AwardDesk } from "../../matchday/Awards";
 import { ScoreDialog } from "./ScoreDialog";
 import {Connection} from '../028/Connection';
 import React, { useState, useCallback } from "react";
@@ -42,11 +44,14 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
   const [openersBowlers, setOpenersBowlers] = useState<SelectablePlayer[]>([]);
   const [teams, setTeams] = useState<{ id: string; short_name: string; full_name: string; accent_color: string; logo_url: string | null }[]>([]);
 
+  const [maxOvers,setMaxOvers]=useState<number|null>(null);
+  const [keys,setKeys]=useState(false);
+  const panel=React.useRef<HTMLDivElement>(null);
   const [oversLimit,setOversLimit] = useState(12);
   const innings = snapshot.innings[snapshot.innings.length - 1];
   const match = snapshot.match;
 
-  React.useEffect(() => { if(match?.tournament_id) supabase.from("tournaments").select("overs_per_innings").eq("id",match.tournament_id).single().then(({data})=>{if(data) setOversLimit(data.overs_per_innings);}); },[match?.tournament_id]);
+  React.useEffect(() => { if(match?.tournament_id) supabase.from("tournaments").select("overs_per_innings,bowler_max_overs").eq("id",match.tournament_id).single().then(({data})=>{if(data){setOversLimit(data.overs_per_innings);setMaxOvers(data.bowler_max_overs);}}); },[match?.tournament_id]);
   const battingTeam = teams.find((t) => t.id === innings?.batting_team_id);
   const accent = teamAccent(battingTeam?.short_name, battingTeam?.accent_color);
 
@@ -248,17 +253,23 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
     }
   };
 
+  const [choosingFielder,setChoosingFielder]=useState(false);
   const openRunOut=async()=>{
     if(!innings||selectionBlocked||pending)return;
+    setChoosingFielder(true);
+    try {
     const {data:mt,error}=await supabase.from('match_teams').select('playing_9').eq('match_id',matchId).eq('team_id',innings.bowling_team_id).single();
     if(error){setLastError(error.message);return;}
     const {data,error:pe}=await supabase.from('players').select('id,full_name,initials,photo_url,role').in('id',mt.playing_9||[]);
     if(pe){setLastError(pe.message);return;}
     setFielders((data||[]).map(p=>({...p,player_id:p.id})));setDismissed(striker||'');setFielder('');setRunOutRuns(0);setDialog({kind:'run_out'});
+    } finally {setChoosingFielder(false)}
   };
 
   const openFieldingDismissal=async(awardType:"catch"|"stumping")=>{
     if(!innings||selectionBlocked||pending)return;
+    setChoosingFielder(true);
+    try {
     const {data:mt,error}=await supabase.from('match_teams').select('playing_9').eq('match_id',matchId).eq('team_id',innings.bowling_team_id).single();
     if(error){setLastError(error.message);return;}
     const {data,error:pe}=await supabase.from('players').select('id,full_name,initials,photo_url,role').in('id',mt.playing_9||[]);
@@ -267,7 +278,24 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
     setDismissed(striker||'');
     setFielder('');
     setDialog({kind:'fielding_dismissal',awardType});
+    } finally {setChoosingFielder(false)}
   };
+
+  React.useEffect(()=>{setKeys(false)},[matchId]);
+  React.useEffect(()=>{
+    if(!keys||dialog||choosingFielder||pending||selectionBlocked||snapshot.isStale)return;
+    function handle(e:KeyboardEvent){
+      const key=shortcut(e);
+      if(!key||document.hidden||document.querySelector('dialog[open],[aria-modal="true"]'))return;
+      const button=panel.current?.querySelector<HTMLButtonElement>('[data-ball="'+key+'"]');
+      if(!button||button.disabled||!button.getClientRects().length)return;
+      e.preventDefault();
+      if(key==="w"&&!window.confirm("Record SIMPLE OUT? Use the fielding buttons for a catch, stumping or run out."))return;
+      button.click();
+    }
+    window.addEventListener("keydown",handle);
+    return ()=>window.removeEventListener("keydown",handle);
+  },[keys,dialog,choosingFielder,pending,selectionBlocked,snapshot.isStale]);
 
   if (!match) {
     return <div className="text-center text-white/50 py-12">{snapshot.isStale ? "Cannot sync match. Check connection and migration 055." : "Loading match state…"}</div>;
@@ -287,8 +315,11 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
     return id ? "…" : null;
   };
 
+  const notices=match.status==="live"&&innings&&!innings.completed_at
+    ? alerts(ballsRemaining,target?runsRequired:null,bowlerFigures?.legal_balls||0,maxOvers,overJustCompleted):[];
+
   return (
-    <div className="w-full"><div className="flex flex-col xl:flex-row items-start gap-4"><div className="w-full min-w-0 max-w-3xl flex-1 pb-24"><div className="mb-3 flex justify-between items-center"><Connection/><span className="text-xs text-white/60">{snapshot.lastSynced?`Synced ${new Date(snapshot.lastSynced).toLocaleTimeString()}`:"Awaiting sync"}</span></div>
+    <div ref={panel} className="w-full"><div className="flex flex-col xl:flex-row items-start gap-4"><div className="w-full min-w-0 max-w-3xl flex-1 pb-24"><div className="mb-3 flex justify-between items-center"><Connection/><span className="text-xs text-white/60">{snapshot.lastSynced?`Synced ${new Date(snapshot.lastSynced).toLocaleTimeString()}`:"Awaiting sync"}</span></div>
       {/* ============ SELECTION GATES (block scoring) ============ */}
       {needsOpeners && (
         <div className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-5 mb-4">
@@ -340,6 +371,8 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
       )}
 
       {innings?.completed_at && snapshot.innings.length===2 && <div className="p-4 mb-4 border border-lime-300 rounded-xl text-lime-300"><strong>{match.status==='completed'?match.result||'Match completed': 'Both innings complete'}</strong>{match.status==='completed'&&<a className="block underline mt-2" href="/admin/control">Review Player of the Match ↗</a>}{match.status==='live'&&<button className="w-full mt-3 py-3 rounded-xl bg-lime-300 text-black font-bold" disabled={pending} onClick={async()=>{if(pending)return;setPending(true);setLastError(null);try{const {error}=await supabase.rpc('rpc_finish_match',{p_match_id:matchId});if(error)throw error;}catch(e:any){setLastError(e.message||String(e));}finally{setPending(false);}}}>FINISH MATCH · PUBLISH RESULT</button>}</div>}
+      {match.status==="completed"&&<AwardDesk key={match.id} snapshot={snapshot} refresh={snapshot.refreshScore}/>}
+      {notices.length>0&&<div role="status" className="rounded-xl bg-amber-400/10 border border-amber-400/40 p-3 mb-3 text-amber-200 font-bold">{notices.join("  •  ")}</div>}
       {/* ============ SCOREBOARD ============ */}
       <div className="bg-graphite/80 border border-white/10 rounded-2xl p-4 mb-4">
         <div className="flex justify-between items-center mb-3">
@@ -383,11 +416,18 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         </div>
       </div>
 
+      {match.status==="live"&&<div className="flex items-center gap-3 mb-3 text-sm">
+        <button type="button" aria-pressed={keys} onClick={()=>setKeys(v=>!v)}
+          className={keys?"rounded-lg bg-lime-300 text-black px-3 py-2":"rounded-lg bg-white/10 px-3 py-2"}>
+          Keyboard {keys?"ON":"OFF"}
+        </button>
+        <span>0 1 2 3 4 6 · W Simple out · D Wide · N No ball · F #1 Free</span>
+      </div>}
       {/* ============ RUN BUTTONS ============ */}
       <div className="grid grid-cols-3 gap-3 mb-4">
         {[0, 1, 2, 3, 4, 6].map((runs) => (
           <button
-            key={runs}
+            key={runs} data-ball={runs}
             onClick={() => scoreEvent(({0:"dot",1:"one",2:"two",3:"three",4:"four",6:"six"} as Record<number,string>)[runs], runs)}
             disabled={pending || selectionBlocked}
             className={`py-8 rounded-2xl font-display font-bold text-3xl transition-all active:scale-95 ${
@@ -403,7 +443,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
 
       {/* ============ SPECIAL FREE RUN: legal delivery, no immediate strike rotation ============ */}
       <button
-        onClick={() => scoreEvent("free_run", 1)}
+        data-ball="f" onClick={() => scoreEvent("free_run", 1)}
         disabled={pending || selectionBlocked}
         className={`w-full mb-4 py-4 rounded-xl bg-lime-400/15 text-lime-300 border-2 border-lime-400/60 font-display font-extrabold text-xl tracking-wide transition-all hover:bg-lime-400/25 active:scale-[0.99] ${pending || selectionBlocked ? "opacity-50 pointer-events-none" : ""}`}
       >
@@ -412,7 +452,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
 
       {/* ============ WICKETS ============ */}
       <div className="grid grid-cols-2 gap-2 mb-2">
-        <button onClick={() => scoreEvent("wicket", 0, { p_dismissal_flag: true, p_dismissal_type: "simple_out" })} disabled={pending || selectionBlocked}
+        <button data-ball="w" onClick={() => scoreEvent("wicket", 0, { p_dismissal_flag: true, p_dismissal_type: "simple_out" })} disabled={pending || selectionBlocked}
           className="py-5 rounded-xl bg-red-500/10 text-red-300 border border-red-500/30 font-semibold">SIMPLE OUT</button>
         <button onClick={()=>void openRunOut()} disabled={pending || selectionBlocked}
           className="py-5 rounded-xl bg-orange-500/10 text-orange-300 border border-orange-500/30 font-semibold">RUN OUT</button>
@@ -424,9 +464,9 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
           className="py-3 rounded-xl bg-cyan-500/10 text-cyan-200 border border-cyan-400/30 font-semibold">STUMPED · FIELDER</button>
       </div>
       <div className="grid grid-cols-4 gap-2 mb-4">
-        <button onClick={() => scoreEvent("wide", 1, { p_runs_scored: { legal_balls: 0, extras: 1 } })} disabled={pending || selectionBlocked}
+        <button data-ball="d" onClick={() => scoreEvent("wide", 1, { p_runs_scored: { legal_balls: 0, extras: 1 } })} disabled={pending || selectionBlocked}
           className="py-3 rounded-xl bg-blue-500/10 text-blue-300 border border-blue-500/30 text-sm font-semibold">WIDE</button>
-        <button onClick={() => scoreEvent("no_ball", 1, { p_runs_scored: { legal_balls: 0, extras: 1 } })} disabled={pending || selectionBlocked}
+        <button data-ball="n" onClick={() => scoreEvent("no_ball", 1, { p_runs_scored: { legal_balls: 0, extras: 1 } })} disabled={pending || selectionBlocked}
           className="py-3 rounded-xl bg-purple-500/10 text-purple-300 border border-purple-500/30 text-sm font-semibold">NO BALL</button>
         <button onClick={() => scoreEvent("bye", 1, { p_runs_scored: { legal_balls: 0, extras: 1 } })} disabled={pending || selectionBlocked}
           className="py-3 rounded-xl bg-teal-500/10 text-teal-300 border border-teal-500/30 text-sm font-semibold">BYE</button>
@@ -493,7 +533,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
       <PlayerSelectDialog
         open={dialog?.kind === "next_bowler"}
         title="Select Next Bowler"
-        subtitle={`Over ${nextBowlingOver}: ${nextBowlingOver <= 10 ? "Select a player who has not bowled yet" : nextBowlingOver === 11 ? "Select any previous bowler except the over-10 bowler" : "Select any previous bowler except the over-11 bowler; the over-10 bowler is allowed"}`}
+        subtitle={`${notices.length?notices.join(" · ")+" / ":""}Over ${nextBowlingOver}: ${nextBowlingOver <= 10 ? "Select a player who has not bowled yet" : nextBowlingOver === 11 ? "Select any previous bowler except the over-10 bowler" : "Select any previous bowler except the over-11 bowler; the over-10 bowler is allowed"}`}
         players={eligible}
         accentColor={teamAccent(teams.find((t) => t.id === innings?.bowling_team_id)?.short_name, teams.find((t) => t.id === innings?.bowling_team_id)?.accent_color)}
         onConfirm={confirmNextBowler}

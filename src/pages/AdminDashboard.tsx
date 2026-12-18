@@ -206,6 +206,11 @@ export const AdminDashboard: React.FC = () => {
               {!selectedMatchId ? (
                 <div>
                   <h1 className="font-display text-2xl font-bold mb-4">Select a Match</h1>
+                  {matches.filter(m=>m.status==="completed").map(m=>
+                    <button key={m.id} className="mb-2 mr-2 p-3 border rounded-xl text-amber-200 border-amber-200/30"
+                      onClick={()=>setSelectedMatchId(m.id)}>
+                      Match {m.match_number} · {m.pom_confirmed_at?"Review award":"Man of the Match"}
+                    </button>)}
                   {/* Pre-match setup for upcoming matches */}
                   {upcomingMatches.map((m) => {
                     const mt = teams.filter(t => (m.match_teams || []).some((x: any) => x.team_id === t.id));
