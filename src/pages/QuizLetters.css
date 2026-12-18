@@ -6,3 +6,21 @@
 .quiz36-admin-option {display:flex;align-items:center;gap:8px;margin:8px 0}
 .quiz36-admin-option input[type=radio] {accent-color:#e8c680;width:18px;flex:none}
 .quiz36-admin-option input:not([type=radio]) {flex:1;min-width:0}
+
+/* DPL 062 — admin question review. Scoped to the official editor. */
+.quiz36 .quiz62-review {display:grid;gap:16px;margin:20px 0;min-width:0}
+.quiz36 .quiz62-review .quiz62-question {display:block;min-width:0;width:100%;box-sizing:border-box;margin:0;padding:16px clamp(12px,2vw,22px) 20px;border:1px solid #e8c68040;border-radius:14px;background:#121923}
+.quiz36 .quiz62-question legend {padding:0 10px;color:#f4cf82;font-size:14px;font-weight:800;letter-spacing:.03em}
+.quiz36 .quiz62-review textarea {display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;field-sizing:content;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #66738870;border-radius:9px;color:#f8fafc;background:#0c121b;font-family:inherit;line-height:1.55;padding:12px}
+.quiz36 .quiz62-review .quiz62-question-text {min-height:94px;font-size:clamp(18px,1.6vw,22px);font-weight:700;border-color:#e8c68070;background:#151e2a}
+.quiz36 .quiz62-review textarea:focus-visible {outline:2px solid #ffda83;outline-offset:2px}
+.quiz36 .quiz62-review textarea:disabled {opacity:1;color:#e2e8f0;-webkit-text-fill-color:#e2e8f0;cursor:default}
+.quiz36 .quiz62-answer-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:10px;margin-top:14px;min-width:0}
+.quiz36 .quiz62-answer-grid .quiz36-admin-option {display:grid;grid-template-columns:30px 18px minmax(0,1fr);align-items:center;gap:8px;margin:0;padding:9px;min-width:0;background:#0e1721;border:1px solid #62748a40;border-radius:10px}
+.quiz36 .quiz62-answer-grid .quiz36-admin-option[data-correct=true] {border-color:#4ade80;background:#10271f}
+.quiz36 .quiz62-answer-grid .quiz36-admin-option[data-correct=true]>strong {background:#4ade80;color:#092416;box-shadow:none}
+.quiz36 .quiz62-review .quiz62-answer-text {min-height:46px;font-size:16px;padding:10px;resize:vertical}
+.quiz36 .quiz62-answer-grid .quiz36-admin-option input[type=radio] {width:18px;height:18px;margin:0;accent-color:#4ade80}
+.quiz36 .quiz62-correct {grid-column:3;color:#a4f8b8;font-size:12px;font-weight:800;line-height:1.2;padding:0 3px 2px}
+.quiz36 .quiz62-actions {display:flex;flex-wrap:wrap;gap:8px;padding:12px;border-top:1px solid #e8c68040;background:#121923;border-radius:10px}
+.quiz36 .quiz62-actions button {margin:0;min-height:44px}
