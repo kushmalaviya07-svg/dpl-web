@@ -87,6 +87,9 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
 
   React.useEffect(()=>{const ids=[striker,nonStriker,bowler].filter(Boolean);if(!ids.length)return;let active=true;supabase.from('players').select('id,full_name').in('id',ids).then(({data})=>{if(active&&data)setCreaseNames(old=>({...old,...Object.fromEntries(data.map(p=>[p.id,p.full_name]))}));});return()=>{active=false};},[striker,nonStriker,bowler]);
   // SELECTION PENDING: scoring must wait for manual player selection
+  const [editingToss,setEditingToss] = useState("");
+  const tossKey = JSON.stringify([matchId,match?.toss_winner,match?.toss_decision]);
+  const editing = editingToss===tossKey && snapshot.innings.length===0;
   const needsOpeners = !!match && match.status === "live" && (snapshot.innings.length === 0 || (snapshot.innings.length === 1 && !!innings?.completed_at));
   const needsNextBatter =
     !!innings && innings.completed_at == null && (striker === null || nonStriker === null);
@@ -323,6 +326,10 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
       {/* ============ SELECTION GATES (block scoring) ============ */}
       {needsOpeners && (
         <div className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-5 mb-4">
+          {snapshot.innings.length===0 && <TossCorrection key={tossKey} match={match} teams={teams}
+            disabled={pending||snapshot.isStale||!!dialog} refresh={snapshot.refreshScore}
+            editing={editing} setEditing={open=>setEditingToss(open?tossKey:"")} />}
+          {!editing && <>
           <h3 className="font-display font-bold text-amber-300 mb-1">Select opening players</h3>
           <p className="text-white/50 text-sm mb-4">
             Choose the opening striker, non-striker and opening bowler manually. Scoring is locked until done.
@@ -340,6 +347,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
           >
             SELECT OPENERS & BOWLER
           </button>
+          </>}
         </div>
       )}
 
@@ -564,3 +572,66 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
     </div><SoundDeck /></div></div>
   );
 };
+
+function TossCorrection({match, teams, refresh, disabled, editing, setEditing}: {
+  match: {id:string; toss_winner:string; toss_decision:string};
+  teams: {id:string; short_name:string}[];
+  refresh:()=>Promise<void>; disabled:boolean; editing:boolean; setEditing:(open:boolean)=>void;
+}) {
+  const [ids,setIds] = useState<string[]>([]);
+  const [winner,setWinner] = useState(match.toss_winner);
+  const [decision,setDecision] = useState(match.toss_decision);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+  const name = (id:string) => teams.find(t=>t.id===id)?.short_name || "…";
+  const batting = decision==="bat_first" ? winner : ids.find(id=>id!==winner);
+  async function open() {
+    setBusy(true); setError("");
+    try {
+      const {data,error} = await supabase.from("match_teams").select("team_id").eq("match_id",match.id);
+      if(error) throw error;
+      if(data?.length!==2 || !data.some(t=>t.team_id===match.toss_winner)) throw Error("Check the match teams.");
+      setIds(data.map(t=>t.team_id));
+      setWinner(match.toss_winner); setDecision(match.toss_decision); setEditing(true);
+    } catch(e) {setError((e as Error).message);}
+    finally {setBusy(false);}
+  }
+  async function save() {
+    setBusy(true); setError("");
+    try {
+      const {error} = await supabase.rpc("dpl63_correct_toss",{
+        p_match:match.id,p_previous:match.toss_winner,p_old_decision:match.toss_decision,
+        p_winner:winner,p_decision:decision
+      });
+      if(error) throw error;
+      await refresh();
+      setEditing(false);
+    } catch(e) {setError((e as Error).message);}
+    finally {setBusy(false);}
+  }
+  return <section className="mb-4 border-b border-white/20 pb-4 text-sm text-white">
+    <p className="mb-2">Toss · <strong>{name(match.toss_winner)}</strong> chose to {match.toss_decision==="bat_first"?"bat":"bowl"} first</p>
+    {!editing ? <button type="button" disabled={busy||disabled} onClick={open}
+      className="w-full rounded-xl border border-amber-300/60 py-3 font-bold text-amber-200 disabled:opacity-50">← BACK TO TOSS</button> :
+      <fieldset disabled={busy} className="grid gap-3">
+        <label>Toss winner
+          <select className="mt-1 w-full rounded-lg bg-slate-900 p-3" value={winner} onChange={e=>setWinner(e.target.value)}>
+            {ids.map(id=><option key={id} value={id}>{name(id)}</option>)}
+          </select>
+        </label>
+        <label>Decision
+          <select className="mt-1 w-full rounded-lg bg-slate-900 p-3" value={decision} onChange={e=>setDecision(e.target.value)}>
+            <option value="bat_first">Bat first</option><option value="bowl_first">Bowl first</option>
+          </select>
+        </label>
+        <p className="text-amber-200">{batting && name(batting)} will bat first. Lineups stay unchanged.</p>
+        <div className="flex gap-2">
+          <button type="button" className="rounded-xl bg-white/10 px-4" onClick={()=>{setError("");setEditing(false);}}>Cancel</button>
+          <button type="button" className="flex-1 rounded-xl bg-amber-400 py-3 font-bold text-black disabled:opacity-50"
+            disabled={disabled||!batting||(winner===match.toss_winner && decision===match.toss_decision)}
+            onClick={save}>{busy?"Saving…":"Save toss"}</button>
+        </div>
+      </fieldset>}
+    {error && <p role="alert" className="mt-2 text-red-200">{error}</p>}
+  </section>;
+}
