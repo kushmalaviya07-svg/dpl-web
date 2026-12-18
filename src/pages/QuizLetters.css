@@ -1,0 +1,8 @@
+.quiz36 fieldset .quiz36-options {display:grid;grid-template-columns:1fr;gap:8px}
+.quiz36 fieldset .quiz36-options button {display:flex;justify-content:flex-start;align-items:center;gap:10px;text-align:left;min-height:48px;white-space:normal;overflow-wrap:anywhere}
+.quiz36 fieldset .quiz36-options button>.quiz36-option-letter,
+.quiz36-admin-option>strong {display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;font:800 15px/1 Arial,sans-serif;color:#181305;background:#ffda83;box-shadow:0 0 0 1px #171209}
+.quiz36 fieldset .quiz36-options button[aria-pressed=true]>.quiz36-option-letter {background:#171209;color:#ffda83;box-shadow:0 0 0 1px #ffda83}
+.quiz36-admin-option {display:flex;align-items:center;gap:8px;margin:8px 0}
+.quiz36-admin-option input[type=radio] {accent-color:#e8c680;width:18px;flex:none}
+.quiz36-admin-option input:not([type=radio]) {flex:1;min-width:0}
