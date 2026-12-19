@@ -4,7 +4,7 @@ import './overTracker.css';
 
 type Ball = {
   innings_id:string; over_number:number; event_type:string; batsman_scored_runs:number;
-  bowler_id:string; dismissal_flag:boolean; runs_scored?:Record<string,number>;
+  bowler_id:string; dismissal_flag:boolean; runs_scored?:Record<string,number|string>;
 };
 type Over = {number:number; deliveries:Ball[]; legalCount:number; runs:number; wickets:number; bowler:string; total:number; lost:number};
 const skip=new Set(['strike_swap','dead_ball','over_complete','innings_break','match_won','final_champion','fifty','hundred']);
@@ -12,6 +12,8 @@ const empty=(number:number):Over=>({number,deliveries:[],legalCount:0,runs:0,wic
 const runs=(b:Ball)=>Number(b.batsman_scored_runs||0)+Number(b.runs_scored?.extras||0);
 function mark(b:Ball){
   const n=runs(b);
+  if(b.event_type==='no_ball'&&b.dismissal_flag)return n+'NbW';
+  if(b.event_type==='no_ball'&&b.runs_scored?.no_ball_choice==='#1')return 'Nb#1';
   if(b.dismissal_flag||b.event_type==='wicket')return n?'W+'+n:'W';
   switch(b.event_type){
     case 'wide':return n>1?n+'Wd':'Wd';
@@ -51,7 +53,7 @@ function Slots({over}:{over:Over}){
   const remaining=Math.max(0,6-over.legalCount);
   return <div className="ot-slots" aria-label="Deliveries in order">
     {over.deliveries.map((b,idx)=>
-      <span key={idx} data-kind={b.dismissal_flag?'wicket':b.event_type}
+      <span key={idx} style={mark(b).length>3?{fontSize:'min(11px,3vw)'}:undefined} data-kind={b.dismissal_flag?'wicket':b.event_type}
         aria-label={'Delivery '+(idx+1)+', '+mark(b)}>{mark(b)}</span>)}
     {Array.from({length:remaining},(_,idx)=>
       <span key={'empty-'+idx} data-kind="empty" aria-label={'Ball '+(over.legalCount+idx+1)+' not bowled'}/>)}

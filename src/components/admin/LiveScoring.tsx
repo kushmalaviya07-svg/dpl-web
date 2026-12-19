@@ -25,6 +25,7 @@ type Dialog =
   | { kind: "next_bowler" }
   | { kind: "openers" }
   | { kind: "run_out" }
+  | { kind: "no_ball"; version:string; inning:string }
   | { kind: "fielding_dismissal"; awardType: "catch" | "stumping" }
   | null;
 
@@ -181,7 +182,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
     setLastError(null);
     const started=performance.now();
     setSaveTime(null);
-    setPreview({id:innings.id,total:innings.total_runs+runs,wickets:innings.wickets_fall+Number(eventType==="wicket")});
+    setPreview({id:innings.id,total:innings.total_runs+runs,wickets:innings.wickets_fall+Number(eventType==="wicket"||extra.p_dismissal_type==="run_out")});
     try {
       const idempotencyKey = crypto.randomUUID();
       await snapshot.saveScore({
@@ -542,7 +543,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
       <div className="grid grid-cols-4 gap-2 mb-4">
         <button data-ball="d" onClick={() => scoreEvent("wide", 1, { p_runs_scored: { legal_balls: 0, extras: 1 } })} disabled={pending || selectionBlocked}
           className="py-3 rounded-xl bg-blue-500/10 text-blue-300 border border-blue-500/30 text-sm font-semibold">WIDE</button>
-        <button data-ball="n" onClick={() => scoreEvent("no_ball", 1, { p_runs_scored: { legal_balls: 0, extras: 1 } })} disabled={pending || selectionBlocked}
+        <button data-ball="n" onClick={() => setDialog({kind:"no_ball",version:innings.updated_at,inning:innings.id})} disabled={pending || selectionBlocked}
           className="py-3 rounded-xl bg-purple-500/10 text-purple-300 border border-purple-500/30 text-sm font-semibold">NO BALL</button>
         <button onClick={() => scoreEvent("bye", 1, { p_runs_scored: { legal_balls: 0, extras: 1 } })} disabled={pending || selectionBlocked}
           className="py-3 rounded-xl bg-teal-500/10 text-teal-300 border border-teal-500/30 text-sm font-semibold">BYE</button>
@@ -644,6 +645,20 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         <div className="score-fields"><label className="block text-white">Dismissed batter · {creaseNames[striker]||striker} (striker)</label><label className="block text-white">Fielder<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={fielder} onChange={e=>setFielder(e.target.value)}><option value="">Choose fielder</option>{fielders.map(p=><option key={p.player_id} value={p.player_id}>{p.full_name}</option>)}</select></label><p className="text-white/60 text-sm">The wicket is credited to the bowler, and 10 MVP fielding points go to the selected fielder.</p></div>
         <div className="flex gap-3"><button className="bg-white/10 p-3 rounded" onClick={()=>setDialog(null)}>Cancel</button><button disabled={!fielder||!dismissed||pending||selectionBlocked} className="bg-amber-500 text-black p-3 rounded font-bold disabled:opacity-40" onClick={()=>{const kind=dialog.awardType;setDialog(null);void scoreEvent('wicket',0,{p_dismissal_flag:true,p_dismissal_type:'simple_out',p_fielder_involved:fielder,p_runs_scored:{legal_balls:0,extras:0,dismissed_player_id:dismissed,fielding_award_type:kind}})}}>Confirm dismissal</button></div>
       </ScoreDialog>}
+      {dialog?.kind==="no_ball" && <NoBallDialog
+        matchId={matchId} bowlingTeam={innings?.bowling_team_id}
+        batters={[striker,nonStriker].map(id=>({id,name:creaseName(id)||"…"}))}
+        stale={selectionBlocked||dialog.version!==innings?.updated_at||dialog.inning!==innings?.id}
+        needed={target!=null?runsRequired:null}
+        close={()=>setDialog(null)}
+        save={(choice,runs,out,thrower)=>{
+          setDialog(null);
+          void scoreEvent("no_ball",1+runs,{
+            p_batsman_scored_runs:runs,
+            p_runs_scored:{no_ball_choice:choice,dismissed_player_id:out||null},
+            p_dismissal_type:out?"run_out":null,p_fielder_involved:thrower||null
+          });
+        }}/>}
       {dialog?.kind==='run_out'&&<ScoreDialog compact label="Run out" onClose={()=>setDialog(null)}>
         <h2 className="text-xl font-bold text-white">Run out</h2>
         <div className="score-fields"><label className="block text-white">Dismissed batter<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={dismissed} onChange={e=>setDismissed(e.target.value)}>{[striker,nonStriker].filter(Boolean).map(id=><option key={id} value={id}>{creaseNames[id]||id} {id===striker?'(striker)':'(non-striker)'}</option>)}</select></label><label className="block text-white">Run out by<select className="block w-full bg-[#0c121c] p-3 rounded mt-1" value={fielder} onChange={e=>setFielder(e.target.value)}><option value="">Choose fielder</option>{fielders.map(p=><option key={p.player_id} value={p.player_id}>{p.full_name}</option>)}</select></label><fieldset disabled={pending}><legend className="text-white mb-2">Completed runs before run out</legend><div className="grid grid-cols-4 gap-2">{[0,1,2,3].map(n=><button type="button" key={n} aria-pressed={runOutRuns===n} onClick={()=>setRunOutRuns(n)} className={`p-3 rounded border font-bold ${runOutRuns===n?'bg-orange-600 border-orange-300 text-white':'bg-white/10 border-white/20 text-white'}`}>{n}</button>)}</div></fieldset><p className="text-white/60 text-sm">{runOutRuns} completed runs + 1 wicket. Runs credited to the original striker.</p></div>
@@ -714,4 +729,77 @@ function TossCorrection({match, teams, refresh, disabled, editing, setEditing}: 
       </fieldset>}
     {error && <p role="alert" className="mt-2 text-red-200">{error}</p>}
   </section>;
+}
+
+function NoBallDialog({matchId,bowlingTeam,batters,stale,needed,close,save}:{
+  matchId:string; bowlingTeam:string; batters:{id:string;name:string}[];
+  stale:boolean; needed:number|null; close:()=>void;
+  save:(choice:string,runs:number,out:string,thrower:string)=>void;
+}){
+  const [choice,choose]=useState("");
+  const [runOut,toggle]=useState(false);
+  const [out,setOut]=useState("");
+  const [thrower,setThrower]=useState("");
+  const [players,setPlayers]=useState<{id:string;full_name:string}[]>([]);
+  const [error,setError]=useState("");
+  React.useEffect(()=>{
+    if(!runOut||stale)return;
+    let active=true;
+    async function load(){
+      const team=await supabase.from("match_teams").select("playing_9")
+        .eq("match_id",matchId).eq("team_id",bowlingTeam).single();
+      if(team.error||!team.data?.playing_9?.length)throw Error();
+      const list=await supabase.from("players").select("id,full_name").in("id",team.data.playing_9).order("full_name");
+      if(list.error||!list.data?.length)throw Error();
+      if(active)setPlayers(list.data);
+    }
+    load().catch(()=>{if(active)setError("Could not load fielders. Turn Run Out off and on to retry.")});
+    return ()=>{active=false};
+  },[runOut,stale,matchId,bowlingTeam]);
+  const runs=choice==="#1"?1:Number(choice);
+  const won=needed!==null&&runs+1>=needed;
+  const blocked=stale||!choice||(runOut&&(!out||!thrower||won));
+  const selectClass="block w-full rounded-lg bg-slate-900 border border-white/20 p-3 mt-1";
+  return <ScoreDialog compact label="No ball" onClose={close}>
+    <header><h2 className="text-xl font-bold">No ball · +1 extra</h2>
+      <p className="text-sm text-white/70">Choose additional runs for {batters[0].name}.</p></header>
+    <div className="score-fields">
+      <fieldset className="grid grid-cols-4 gap-2" aria-label="Additional runs">
+        {["0","1","2","3","4","6","#1"].map(n=>
+          <button type="button" key={n} aria-pressed={choice===n} onClick={()=>choose(n)}
+            className={"rounded-lg p-3 font-bold "+(choice===n?"bg-lime-300 text-black":"bg-white/10")}>{n}</button>)}
+      </fieldset>
+      <p className="text-sm text-white/70">#1 adds one run without swapping strike. No legal ball added.</p>
+      <fieldset><label className="flex items-center gap-3 rounded-lg bg-orange-500/15 p-3 text-orange-200 font-bold">
+        <input className="w-5 h-5" type="checkbox" checked={runOut} onChange={e=>{
+          toggle(e.target.checked);setOut("");setThrower("");setPlayers([]);setError("");
+        }}/>Run Out</label></fieldset>
+      {runOut&&<>
+        <label>Who is out?
+          <select className={selectClass} value={out} onChange={e=>setOut(e.target.value)}>
+            <option value="">Choose batter</option>
+            {batters.map((b,index)=><option key={b.id} value={b.id}>{b.name} ({index?"non-striker":"striker"})</option>)}
+          </select>
+        </label>
+        <label>Who threw the ball?
+          <select className={selectClass} value={thrower} disabled={!players.length} onChange={e=>setThrower(e.target.value)}>
+            <option value="">{players.length||error?"Choose fielder":"Loading fielders…"}</option>
+            {players.map(p=><option key={p.id} value={p.id}>{p.full_name}</option>)}
+          </select>
+        </label>
+        {error&&<p role="alert">{error}</p>}
+      </>}
+      {choice&&<p aria-live="polite" className="font-bold text-lime-300">
+        Team +{1+runs} · Batter +{runs}{runOut?" · 1 wicket":""}</p>}
+      {runOut&&won&&<p role="alert">Target reached. Clear Run Out or check the completed runs.</p>}
+      {stale&&<p role="alert">Score changed or offline. Close and check the score before retrying.</p>}
+    </div>
+    <footer className="flex gap-2">
+      <button type="button" onClick={close}>Cancel</button>
+      <button type="button" className="rounded-lg bg-lime-300 text-black font-bold disabled:opacity-40"
+        disabled={blocked} onClick={()=>save(choice,runs,runOut?out:"",runOut?thrower:"")}>
+        {runOut?"Confirm no ball + run out":"Confirm no ball"}
+      </button>
+    </footer>
+  </ScoreDialog>;
 }
