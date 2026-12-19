@@ -1,3 +1,4 @@
+import {ScorecardDownload} from '../matchday/ScorecardDownload';
 import {ClosingOver,Face,MatchPulse} from '../matchday/MatchPulse';
 import {LastSix043} from '../components/legends/PlayerLegends';
 import {SponsorSpotlight} from "../components/next/SponsorSpotlight";
@@ -110,6 +111,8 @@ export const LiveMatch: React.FC = () => {
           </div>
         )}
 
+        {finished && snapshot.innings.length===2 &&
+          <ScorecardDownload key={match.id} snapshot={snapshot} names={names} teams={teams} lineups={lineups}/>}
         {snapshot.innings.length>0 && <div>
           <h2 className="mb-4 text-xl font-bold">Full scorecard</h2>
           {(activeInnings?[...snapshot.innings].reverse():snapshot.innings).map(side=>
