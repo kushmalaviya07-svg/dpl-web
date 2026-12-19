@@ -56,3 +56,28 @@ body::-webkit-scrollbar-thumb { background: var(--metallic); border-radius: 4px;
 .dpl-public.elite-page:has(.font-display) main>div>div:first-of-type{text-shadow:0 0 45px #eabf5b55;filter:drop-shadow(0 12px 22px #0008)}
 .dpl-public.elite-page:has(.font-display) main section img{filter:drop-shadow(0 15px 28px #0009)}
 @media(prefers-reduced-motion:reduce){.dpl-public.elite-page:has(.font-display) main section:before{animation:none;display:none}}
+
+/* DPL Homepage 084 — tournament hub */
+.dpl-home-hub{max-width:1280px;margin:0 auto;padding:58px 24px 68px;color:#f6f0e4}
+.dpl-home-hub-head{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:24px}
+.dpl-home-hub-head h2{font:700 clamp(30px,5vw,52px)/1.02 'Space Grotesk',sans-serif;letter-spacing:-.055em;margin:8px 0}
+.dpl-home-hub-head p:not(.ne-eyebrow){color:#aaa;font-size:14px;margin:0}
+.dpl-home-hub-head>a,.dpl-home-panel-title>a{display:inline-flex;align-items:center;gap:7px;color:#f0c779;font-size:11px;font-weight:800;letter-spacing:.1em;text-decoration:none}
+.dpl-home-hub-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}
+.dpl-home-panel{min-width:0;border:1px solid #d6b36c30;border-radius:18px;padding:clamp(16px,2.5vw,25px);background:radial-gradient(ellipse at 90% 0%,#c3953820,transparent 55%),linear-gradient(145deg,#1a1c22,#101217);box-shadow:0 18px 50px #0005}
+.dpl-home-panel-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
+.dpl-home-panel-title>span{display:flex;align-items:center;gap:9px;color:#f3d18e;font-size:12px;font-weight:900;letter-spacing:.12em}
+.dpl-home-table-wrap{overflow-x:auto}.dpl-home-table-wrap table{width:100%;border-collapse:collapse;white-space:nowrap}
+.dpl-home-table-wrap th{text-align:left;color:#858995;font-size:9px;letter-spacing:.12em;padding:10px 8px;border-bottom:1px solid #ffffff18}
+.dpl-home-table-wrap td{padding:13px 8px;border-bottom:1px solid #ffffff0d;font-size:12px;color:#d9dbe0;font-variant-numeric:tabular-nums}
+.dpl-home-table-wrap td:first-child b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#ffffff10}.dpl-home-table-wrap td:first-child b.top{background:#d7ad5a28;color:#f5ce83}
+.dpl-home-team{display:flex;align-items:center;gap:8px;font-weight:800;color:#fff}.dpl-home-team img{width:25px;height:25px;object-fit:contain}.dpl-home-table-wrap .pts{color:#f3cc7e;font-weight:900}
+.dpl-home-muted,.dpl-home-footnote{font-size:12px;color:#898d97}.dpl-home-footnote{margin:16px 0 0}
+.dpl-home-cap{border-radius:13px;padding:15px;margin:12px 0;background:#ffffff08;border:1px solid #ffffff12;display:grid;gap:6px}
+.dpl-home-cap>span{display:flex;align-items:center;gap:7px;font-size:10px;font-weight:900;letter-spacing:.1em}.dpl-home-cap b{font-size:19px;color:#fff}.dpl-home-cap small{font-size:12px;color:#a9abb2}
+.dpl-home-cap.orange>span{color:#ffae69}.dpl-home-cap.purple>span{color:#c5a0ff}
+.dpl-home-stats-link{display:flex;align-items:center;justify-content:space-between;color:#f0c779;text-decoration:none;font-size:10px;font-weight:900;letter-spacing:.1em;padding:12px 2px 0}
+.dpl-home-finale{margin-top:17px;padding:clamp(20px,3vw,30px);border:1px solid #d7b05a55;border-radius:18px;background:radial-gradient(ellipse at 80% 50%,#d4a44b25,transparent 55%),linear-gradient(110deg,#201b14,#111319);display:flex;justify-content:space-between;align-items:center;gap:20px}
+.dpl-home-finale h3{font:800 clamp(25px,4vw,38px)/1.1 'Space Grotesk',sans-serif;margin:5px 0;color:#fff}.dpl-home-finale p:not(.ne-eyebrow){color:#aaa;font-size:13px;margin:0}
+.dpl-home-finale>a{display:inline-flex;align-items:center;gap:9px;background:linear-gradient(110deg,#f3d28d,#b98735);color:#15110a;text-decoration:none;font-size:11px;font-weight:950;letter-spacing:.08em;padding:14px 18px;border-radius:9px;white-space:nowrap}
+@media(max-width:760px){.dpl-home-hub{padding:42px 16px}.dpl-home-hub-head{align-items:start;flex-direction:column}.dpl-home-hub-grid{grid-template-columns:1fr}.dpl-home-finale{align-items:start;flex-direction:column}.dpl-home-finale>a{width:100%;justify-content:center}.dpl-home-table-wrap td{padding:11px 6px;font-size:11px}}
