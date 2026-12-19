@@ -114,3 +114,18 @@
 .dpl-control-arena .arena-hero-logo-wrap{
   z-index:2!important;
 }
+
+/* DPL UI 083 — refined command dashboard */
+.dpl-control-arena .arena-main{min-width:0}
+.dpl-control-arena .arena-content{border:1px solid #ffffff12;border-radius:22px;background:linear-gradient(145deg,#111722e8,#0a0e16ed);box-shadow:0 24px 80px #0006}
+.dpl-control-arena .arena-nav-item{transition:background .2s,border-color .2s,transform .2s}
+.dpl-control-arena .arena-nav-item:hover{transform:translateX(3px);border-color:#f5b84b55;background:#f5b84b0c}
+.dpl-control-arena button,.dpl-control-arena a{outline-offset:3px}
+.dpl-control-arena button:focus-visible,.dpl-control-arena a:focus-visible{outline:2px solid #f5b84b}
+.dpl-control-arena .arena-topbar{border-bottom-color:#f5b84b35}
+.dpl-control-arena .arena-sidebar{backdrop-filter:blur(18px)}
+.dpl-control-arena .arena-nav-item.active,.dpl-control-arena .arena-nav-item[aria-current=page]{box-shadow:inset 3px 0 #f5b84b,0 8px 24px #0003}
+.dpl-control-arena .arena-main h1,.dpl-control-arena .arena-main h2{letter-spacing:-.025em}
+.dpl-control-arena .arena-main input,.dpl-control-arena .arena-main select,.dpl-control-arena .arena-main textarea{min-height:42px}
+@media(max-width:760px){.dpl-control-arena .arena-topbar{padding:0 14px}.dpl-control-arena .arena-brand-lockup{min-width:0}.dpl-control-arena .arena-content{border-radius:14px}}
+@media(prefers-reduced-motion:reduce){.dpl-control-arena .arena-nav-item{transition:none}.dpl-control-arena .arena-nav-item:hover{transform:none}}
