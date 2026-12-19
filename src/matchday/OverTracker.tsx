@@ -58,6 +58,21 @@ function Slots({over}:{over:Over}){
   </div>;
 }
 
+export function ScorerOver({snapshot,complete}:{snapshot:MatchSnapshot;complete:boolean}){
+  const innings=snapshot.innings[snapshot.innings.length-1];
+  if(!innings||snapshot.match?.status!=='live'||innings.completed_at)return null;
+  const number=Math.floor(innings.legal_balls/6)+(complete?0:1);
+  const events=snapshot.ballByBall.filter(b=>b.innings_id===innings.id&&b.over_number===number);
+  const over=groupOvers(events).groups.get(number)??empty(number);
+  return <section className="scorer-over" aria-label="Current over summary">
+    <div className="flex flex-wrap items-center gap-x-2 text-sm font-bold" aria-live="polite">
+      <span className="text-amber-200">{complete?'Over complete':'Current over'} · {number}</span>
+      <span>{over.runs} {over.runs===1?'run':'runs'} · {over.wickets} {over.wickets===1?'wicket':'wickets'}</span>
+    </div>
+    <Slots over={over}/>
+  </section>;
+}
+
 type Props={snapshot:MatchSnapshot;teams:{id:string;short_name:string}[];names:Record<string,string>};
 export function OverTracker({snapshot,teams,names}:Props){
   const [opened,setOpened]=useState(false);

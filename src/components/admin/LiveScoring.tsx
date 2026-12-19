@@ -1,3 +1,4 @@
+import { ScorerOver } from "../../matchday/OverTracker";
 import { shortcut, alerts } from "../../matchday/metrics";
 import { AwardDesk } from "../../matchday/Awards";
 import { ScoreDialog } from "./ScoreDialog";
@@ -442,7 +443,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
       {notices.length>0&&<div role="status" className="rounded-xl bg-amber-400/10 border border-amber-400/40 p-3 mb-3 text-amber-200 font-bold">{notices.join("  •  ")}</div>}
       {/* ============ SCOREBOARD ============ */}
       <div className="bg-graphite/80 border border-white/10 rounded-2xl p-4 mb-4">
-        <div className="flex justify-between items-center mb-3">
+        <div className="flex flex-wrap gap-3 justify-between items-center mb-3">
           <div>
             <div className="text-3xl font-display font-bold text-white">
               {preview && preview.id===innings?.id
@@ -452,6 +453,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
             </div>
             <div className="text-white/50 text-sm">{overs} overs · CRR {crr.toFixed(2)}</div>
           </div>
+          <ScorerOver snapshot={snapshot} complete={overJustCompleted}/>
           {target != null && !innings?.completed_at && match.status==='live' && (
             <div className="text-right">
               <div className="text-white/40 text-xs">TARGET {target}</div>
