@@ -111,9 +111,9 @@ export const LiveMatch: React.FC = () => {
           </div>
         )}
 
-        {innings&&<OverTracker key={match.id} snapshot={snapshot} teams={teams} names={names} pendingBowler={!!nextBowlerPending}/>}
+        {innings&&<OverTracker key={"overs-"+match.id+"-"+innings.id} snapshot={snapshot} teams={teams} names={names}/>}
         {finished && snapshot.innings.length===2 &&
-          <ScorecardDownload key={match.id} snapshot={snapshot} names={names} teams={teams} lineups={lineups}/>}
+          <ScorecardDownload key={"download-"+match.id} snapshot={snapshot} names={names} teams={teams} lineups={lineups}/>}
         {snapshot.innings.length>0 && <div>
           <h2 className="mb-4 text-xl font-bold">Full scorecard</h2>
           {(activeInnings?[...snapshot.innings].reverse():snapshot.innings).map(side=>

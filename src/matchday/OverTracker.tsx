@@ -61,8 +61,8 @@ function Slots({over}:{over:Over}){
   </>;
 }
 
-type Props={snapshot:MatchSnapshot;teams:{id:string;short_name:string}[];names:Record<string,string>;pendingBowler:boolean};
-export function OverTracker({snapshot,teams,names,pendingBowler}:Props){
+type Props={snapshot:MatchSnapshot;teams:{id:string;short_name:string}[];names:Record<string,string>};
+export function OverTracker({snapshot,teams,names}:Props){
   const [opened,setOpened]=useState(false);
   const [picked,setPicked]=useState('');
   const list=snapshot.innings;
@@ -72,14 +72,16 @@ export function OverTracker({snapshot,teams,names,pendingBowler}:Props){
   const active=snapshot.match.status==='live'&&!last.completed_at;
   const summary=(i:any)=>groupOvers(snapshot.ballByBall.filter(b=>b.innings_id===i.id));
   const latest=summary(last);
-  const number=active&&!pendingBowler?Math.floor(last.legal_balls/6)+1:Math.max(1,...latest.groups.keys());
+  const number=Math.floor(last.legal_balls/6)+1;
   const current=latest.groups.get(number)||empty(number);
   const selected=list.find(i=>i.id===picked)||last;
   const history=selected===last?latest:summary(selected);
+  const past=[...history.groups.values()].filter(o=>!active||selected.id!==last.id||o.number<number).reverse();
+  const score=(o:Over)=>`Over ${o.number} · ${o.runs} ${o.runs===1?'run':'runs'} · ${o.wickets} ${o.wickets===1?'wicket':'wickets'}`;
   const extras=(i:any,g:ReturnType<typeof groupOvers>)=>{
     const other=Number(i.extras_total||0)-g.wides-g.noBalls-g.byes-g.legByes;
     return <div className="ot-extras">
-      <strong>{team(i)} extras · {i.extras_total??0}</strong>
+      <strong>{team(i)} innings extras · {i.extras_total??0}</strong>
       <span>Wides {g.wides}</span><span>No-balls {g.noBalls}</span>
       {!!g.byes&&<span>Byes {g.byes}</span>}{!!g.legByes&&<span>Leg byes {g.legByes}</span>}
       {other>0&&<span>Other {other}</span>}
@@ -87,22 +89,21 @@ export function OverTracker({snapshot,teams,names,pendingBowler}:Props){
   };
   return <section className="ot-panel" aria-label="Over tracker">
     <div className="ot-head">
-      <div>
-        <div className="ot-caption">{active?(pendingBowler?'Over complete':'Current over'):'Last over'} · {team(last)}</div>
-        <strong>Over {number} · {current.runs} {current.runs===1?'run':'runs'} · {current.wickets} wkts</strong>
-      </div>
+      {active?<div>
+        <div className="ot-caption">Current over · {team(last)}</div>
+        <strong>{score(current)}</strong>
+      </div>:<strong>Over history</strong>}
       <button type="button" aria-expanded={opened} onClick={()=>{setOpened(!opened);setPicked('');}}>Overs {opened?'▴':'▾'}</button>
     </div>
-    <Slots over={current}/>
-    {extras(last,latest)}
+    {active&&<><Slots over={current}/>{extras(last,latest)}</>}
     {opened&&<div className="ot-history">
       <div className="ot-tabs">{list.map(i=><button type="button" key={i.id} aria-pressed={i.id===selected.id}
         onClick={()=>setPicked(i.id)}>{team(i)} · Innings {i.inning_number}</button>)}</div>
-      {selected!==last&&extras(selected,history)}
-      {!history.groups.size&&<p>Waiting for the first delivery.</p>}
+      {(!active||selected!==last)&&extras(selected,history)}
+      {!past.length&&<p>No past overs yet.</p>}
       <div className="ot-scroll">
-        {[...history.groups.values()].reverse().map(o=><div className="ot-row" key={o.number}>
-          <div className="ot-head"><strong>Over {o.number} · {o.runs} runs · {o.wickets} wkts</strong><b>{o.total}/{o.lost}</b></div>
+        {past.map(o=><div className="ot-row" key={o.number}>
+          <div className="ot-head"><strong>{score(o)}</strong><b>{o.total}/{o.lost}</b></div>
           <div className="ot-bowler">{names[o.bowler]||'Bowler'}{o.balls.length<6?' · '+o.balls.length+'/6 balls':''}</div>
           <Slots over={o}/>
         </div>)}
