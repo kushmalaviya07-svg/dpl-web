@@ -56,27 +56,61 @@ export function AwardDesk({snapshot:s,refresh}:{snapshot:MatchSnapshot;refresh:(
 }
 
 export function HomeAward({revision}:{revision:string}){
-  const [item,setItem]=useState<{id:string;number:number;player:Player}|null>(null);
+  const [leaders,setLeaders]=useState<Array<{id:string;name:string;photo:string|null;points:number;team:string}>>([]);
+  const [loading,setLoading]=useState(true);
   useEffect(()=>{
     let active=true;
     async function load(){
-      const r=await supabase.from("matches").select("id,match_number,player_of_match")
-        .eq("status","completed").not("pom_confirmed_at","is",null)
-        .order("pom_confirmed_at",{ascending:false}).limit(1).maybeSingle();
-      if(!active||r.error)return;
-      const m=r.data;
-      if(!m?.player_of_match){setItem(null);return}
-      const p=await supabase.from("players").select("id,full_name,photo_url").eq("id",m.player_of_match).single();
-      if(active&&p.data)setItem({id:m.id,number:m.match_number,player:p.data});
+      try{
+        const t=await supabase.from("tournaments").select("id").limit(1).maybeSingle();
+        if(t.error)throw t.error;
+        if(!t.data){if(active)setLeaders([]);return}
+        const m=await supabase.from("matches").select("id,status").eq("tournament_id",t.data.id).in("status",["live","completed"]);
+        if(m.error)throw m.error;
+        const mids=(m.data||[]).map(x=>x.id);
+        if(!mids.length){if(active)setLeaders([]);return}
+        const ir=await supabase.from("innings").select("id").in("match_id",mids);
+        if(ir.error)throw ir.error;
+        const iids=(ir.data||[]).map(x=>x.id);
+        if(!iids.length){if(active)setLeaders([]);return}
+        const [bat,bowl,balls]=await Promise.all([
+          supabase.from("batting").select("player_id,runs,fours,sixes").in("innings_id",iids),
+          supabase.from("bowling").select("bowler_id,wickets,maidens").in("innings_id",iids),
+          supabase.from("ball_by_ball").select("dismissal_flag,dismissal_type,fielder_involved,runs_scored").in("innings_id",iids).eq("dismissal_flag",true)
+        ]);
+        if(bat.error)throw bat.error;if(bowl.error)throw bowl.error;if(balls.error)throw balls.error;
+        const totals=new Map<string,number>();
+        const add=(id:string| null|undefined,pts:number)=>{if(id&&pts>0)totals.set(id,(totals.get(id)||0)+pts)};
+        for(const b of bat.data||[]){const runs=Number(b.runs||0);add(b.player_id,runs+Number(b.fours||0)+2*Number(b.sixes||0)+(runs>=100?40:runs>=50?20:0))}
+        for(const b of bowl.data||[])add(b.bowler_id,25*Number(b.wickets||0)+10*Number(b.maidens||0));
+        for(const b of balls.data||[]){const rs=b.runs_scored as any;if(b.dismissal_type==="run_out"||["catch","stumping"].includes(rs?.fielding_award_type))add(b.fielder_involved,10)}
+        const ids=[...totals.keys()].sort((a,b)=>(totals.get(b)||0)-(totals.get(a)||0)||a.localeCompare(b)).slice(0,5);
+        if(!ids.length){if(active)setLeaders([]);return}
+        const [players,rosters]=await Promise.all([
+          supabase.from("players").select("id,full_name,photo_url").in("id",ids),
+          supabase.from("match_teams").select("team_id,playing_9").in("match_id",mids)
+        ]);
+        if(players.error)throw players.error;
+        const teamByPlayer=new Map<string,string>();
+        for(const r of rosters.data||[])for(const pid of r.playing_9||[])if(ids.includes(pid))teamByPlayer.set(pid,r.team_id);
+        const teamIds=[...new Set([...teamByPlayer.values()])];
+        const tr=teamIds.length?await supabase.from("teams").select("id,short_name").in("id",teamIds):{data:[],error:null};
+        if(tr.error)throw tr.error;
+        const teamNames=new Map((tr.data||[]).map((x:any)=>[x.id,x.short_name]));
+        const result=ids.map(id=>{const p=(players.data||[]).find(x=>x.id===id);return p?{id,name:p.full_name,photo:p.photo_url,points:totals.get(id)||0,team:teamNames.get(teamByPlayer.get(id)||"")||"DPL Player"}:null}).filter(Boolean) as Array<{id:string;name:string;photo:string|null;points:number;team:string}>;
+        if(active)setLeaders(result);
+      }catch(e){console.error("Homepage MVP leaderboard unavailable",e)}
+      finally{if(active)setLoading(false)}
     }
-    void load();
-    const timer=setInterval(()=>{if(!document.hidden)void load()},30000);
-    return ()=>{active=false;clearInterval(timer)};
+    setLoading(true);void load();
+    const timer=window.setInterval(()=>{if(!document.hidden)void load()},15000);
+    return()=>{active=false;window.clearInterval(timer)};
   },[revision]);
-  if(!item)return null;
-  return <Link key={item.id+item.player.id} to={"/live/"+item.id} className="pulse-award">
-    <Face name={item.player.full_name} photo={item.player.photo_url||undefined}/>
-    <div><small>★ MAN OF THE MATCH · MATCH {item.number}</small><strong>{item.player.full_name}</strong></div>
-    <span aria-hidden>↗</span>
-  </Link>;
+  const leader=leaders[0];
+  if(!leader&&!loading)return null;
+  return <section className="pulse-award" aria-label="Current tournament MVP leader">
+    {leader?.photo?<img src={leader.photo} alt="" className="pulse-award-photo"/>:<Face name={leader?.name||"MVP"} />}
+    <div><small>★ CURRENT MVP LEADER · #1 IN SEASON</small><strong>{loading&&!leader?"Calculating MVP leaderboard…":leader?.name}</strong><span>{leader?leader.team+" · "+leader.points+" MVP POINTS":"Season leaderboard will appear after scoring"}</span></div>
+    <Link to="/leaders" aria-label="View season statistics">↗</Link>
+  </section>;
 }
