@@ -120,6 +120,19 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
   const selectionBlocked = snapshot.isStale || match?.status!=="live" || needsOpeners || needsNextBatter || overJustCompleted || !innings || !!innings.completed_at;
 
   const deliveries = snapshot.ballByBall.filter(b=>b.innings_id===innings?.id && b.event_type!=="strike_swap");
+  const gullyCount = (id:string) => deliveries.filter(ball =>
+    ball.batsman_id===id && (ball.event_type==="gully_chance" || ball.dismissal_type==="gully_out")
+  ).length;
+  const strikerChances = striker ? gullyCount(striker) : 0;
+  const latestDelivery = deliveries[deliveries.length-1];
+  const gullyOut = latestDelivery?.dismissal_type==="gully_out";
+  const gullyBadge = (id:string) => {
+    if(!id)return null;
+    const count=gullyCount(id);
+    return <p className={"mt-1 text-xs font-bold "+(count===2?"text-orange-300":"text-amber-200")}>
+      Gully chances · {count}/3{count===2?" · Next is out":""}
+    </p>;
+  };
   const canEditBowler = !overJustCompleted && innings?.legal_balls%6===0 &&
     !deliveries.some(b=>b.over_number>=nextBowlingOver);
   const usedBatter = (id:string)=>deliveries.some(b=>b.batsman_id===id||b.non_striker_id===id);
@@ -470,17 +483,22 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         )}
       </div>
 
+      {gullyOut && <p role="status" className="mb-3 text-sm font-bold text-orange-300">
+        Gully 3/3 · OUT · {creaseNames[latestDelivery.batsman_id] || "Last batter"}
+      </p>}
       {/* Current players */}
       <div className="bg-graphite/50 border border-white/10 rounded-xl p-3 mb-4 grid grid-cols-2 gap-2 text-sm">
         <div>
           <div className="text-white/40 text-xs">STRIKER</div>
           <div className="text-white font-medium">{creaseName(striker) || "— select —"}</div>{striker&&<p className="text-white/60">{batterFigures(striker)}</p>}
+          {gullyBadge(striker)}
           {editButton("striker",striker)}
           {retireButton("striker",striker)}
         </div>
         <div>
           <div className="text-white/40 text-xs">NON-STRIKER</div>
           <div className="text-white font-medium">{creaseName(nonStriker) || "— select —"}</div>{nonStriker&&<p className="text-white/60">{batterFigures(nonStriker)}</p>}
+          {gullyBadge(nonStriker)}
           {editButton("non_striker",nonStriker)}
           {retireButton("non_striker",nonStriker)}
         </div>
@@ -556,6 +574,10 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         <button onClick={gullyChance} disabled={pending || selectionBlocked}
           className="py-4 rounded-xl bg-yellow-500/10 text-yellow-300 border border-yellow-500/40 font-semibold">
           GULLY LIFE
+          <span className="block text-xs mt-1" aria-live="polite">
+            {gullyOut && !striker ? "Gully 3/3 · OUT" : striker &&
+              <>{strikerChances}/3 used{strikerChances===2?" · Next is OUT":""}</>}
+          </span>
         </button>
         <button onClick={swapStrike} disabled={pending || selectionBlocked}
           className="py-4 rounded-xl bg-white/10 text-white border border-white/20 font-semibold flex items-center justify-center gap-2">
@@ -611,7 +633,7 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
       <PlayerSelectDialog
         open={dialog?.kind === "next_batter"}
         title="Select Next Batter"
-        subtitle="Only eligible remaining batters are selectable"
+        subtitle={gullyOut?"Gully 3/3 · OUT · Choose the next batter":"Only eligible remaining batters are selectable"}
         players={eligible}
         accentColor={accent}
         onConfirm={confirmNextBatter}
