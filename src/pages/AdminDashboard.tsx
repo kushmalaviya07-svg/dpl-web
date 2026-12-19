@@ -12,6 +12,7 @@ import { StatisticsAdmin } from "./admin/StatisticsAdmin";
 import { VFXPreviewStudio } from "./admin/VFXPreviewStudio";
 import { FanAdmin036 } from "./Quiz036";
 import { MatchExportComponent } from "../components/exports/matchExport";
+import { OperationsCentre } from "./admin/OperationsCentre";
 import {
   LayoutDashboard, Trophy, Users, CalendarDays, Zap, BarChart3,
   FileDown, Settings, Wand2, LogOut, Activity, Flag, Radio, ShieldCheck, ChevronRight, Sparkles, BrainCircuit,
@@ -28,6 +29,7 @@ const NAV = [
   { key: "stats", label: "Statistics", icon: Activity },
   { key: "exports", label: "Match Records / Exports", icon: FileDown },
   { key: "vfx", label: "VFX Preview Studio", icon: Wand2 },
+  { key: "operations", label: "Operations & Recovery", icon: ShieldCheck },
   { key: "quiz", label: "Quiz Championship", icon: BrainCircuit },
   { key: "settings", label: "Settings", icon: Settings },
 ] as const;
@@ -87,16 +89,22 @@ export const AdminDashboard: React.FC = () => {
           const remaining=squad.filter(c=>!used.has(c.id));
           const available=pool.filter(c=>!replacements.some(r=>r.in_id===c.id));
           if(!remaining.length||!available.length){alert('No more eligible replacements');break;}
-          const pick=window.prompt('Unavailable player (enter number):\n'+remaining.map((c,i)=>`${i+1}. ${c.name}`).join('\n'));
+          const pick=window.prompt('Unavailable player (enter number):
+'+remaining.map((c,i)=>`${i+1}. ${c.name}`).join('
+'));
           if(pick===null) return;
           const outgoing=remaining[Number(pick)-1];if(!outgoing) throw new Error('Invalid player selection');
-          const choice=window.prompt('Emergency replacement pool (enter number):\n'+available.map((c,i)=>`${i+1}. ${c.name}`).join('\n'));
+          const choice=window.prompt('Emergency replacement pool (enter number):
+'+available.map((c,i)=>`${i+1}. ${c.name}`).join('
+'));
           if(choice===null) return;
           const incoming=available[Number(choice)-1];if(!incoming) throw new Error('Invalid replacement selection');
           replacements.push({out_id:outgoing.id,in_id:incoming.id});used.add(outgoing.id);
         }
         const names=squad.map(c=>{const r=replacements.find(x=>x.out_id===c.id);return r?pool.find(x=>x.id===r.in_id)?.name+' (replacement for '+c.name+')':c.name});
-        if(!window.confirm(`Confirm Playing 10 — ${teamName}:\n${names.join('\n')}`)) return;
+        if(!window.confirm(`Confirm Playing 10 — ${teamName}:
+${names.join('
+')}`)) return;
       }
       const {error}=await supabase.rpc('rpc_start_match_10',{p_match_id:matchId,p_toss_winner:form.winner,p_toss_decision:form.decision,p_replacements:replacements});
       if (error) throw error;
@@ -154,7 +162,7 @@ export const AdminDashboard: React.FC = () => {
 
       <div className="arena-shell">
         <aside className="arena-sidebar">
-          <div className="arena-side-caption">COMMAND NAVIGATION <span>01 — 12</span></div>
+          <div className="arena-side-caption">COMMAND NAVIGATION <span>01 — 13</span></div>
           <nav>
             {NAV.map(({ key, label, icon: Icon }, index) => (
               <button key={key} onClick={() => setActive(key)} className={`arena-nav-item ${active === key ? "is-active" : ""}`}>
@@ -307,6 +315,8 @@ export const AdminDashboard: React.FC = () => {
           )}
 
           {active === "vfx" && <VFXPreviewStudio />}
+
+          {active === "operations" && <OperationsCentre />}
 
           {active === "quiz" && <FanAdmin036 />}
 

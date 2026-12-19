@@ -98,6 +98,10 @@ export const StatisticsAdmin: React.FC = () => {
 
       {error && <div className="bg-red-500/10 border border-red-500/30 text-red-300 rounded-lg p-3 mb-4 text-sm">{error}</div>}
 
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <div className="rounded-xl border border-orange-400/30 bg-orange-500/10 p-4"><div className="text-orange-300 text-xs font-bold tracking-widest">ORANGE CAP · RUNS LEADER</div><div className="text-white font-bold text-lg mt-2">{stats.most_runs[0]?.full_name || "Awaiting match data"}</div><div className="text-orange-200 text-sm">{stats.most_runs[0] ? `${stats.most_runs[0].runs} runs` : "No runs recorded yet"}</div></div>
+        <div className="rounded-xl border border-purple-400/30 bg-purple-500/10 p-4"><div className="text-purple-300 text-xs font-bold tracking-widest">PURPLE CAP · WICKET LEADER</div><div className="text-white font-bold text-lg mt-2">{stats.most_wickets[0]?.full_name || "Awaiting match data"}</div><div className="text-purple-200 text-sm">{stats.most_wickets[0] ? `${stats.most_wickets[0].wickets} wickets` : "No wickets recorded yet"}</div></div>
+      </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card title="Most Runs" players={stats.most_runs} render={(p) => `${p.runs} (${p.balls}b)`} />
         <Card title="Most Wickets" players={stats.most_wickets} render={(p) => `${p.wickets} wkts`} />

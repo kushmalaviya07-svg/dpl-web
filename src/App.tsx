@@ -11,6 +11,7 @@ const SeasonLeaders=lazy(()=>import("./pages/SeasonLeaders").then(m=>({default:m
 const Sponsors=lazy(()=>import("./pages/Sponsors").then(m=>({default:m.Sponsors})));
 const Announcements=lazy(()=>import("./pages/Announcements").then(m=>({default:m.Announcements})));
 const NotFound=lazy(()=>import("./pages/NotFound").then(m=>({default:m.NotFound})));
+const Finale=lazy(()=>import("./pages/Finale").then(m=>({default:m.Finale})));
 const AdminLogin=lazy(()=>import("./pages/AdminLogin").then(m=>({default:m.AdminLogin})));
 const AdminDashboard=lazy(()=>import("./pages/AdminDashboard").then(m=>({default:m.AdminDashboard})));
 const OBSOverlay=lazy(()=>import("./pages/OBSOverlay").then(m=>({default:m.OBSOverlay})));
@@ -42,8 +43,10 @@ const App = () => (
   <Routes>
     {/* Public site */}
     <Route path="/" element={<Home />} />
+    <Route path="/finale" element={<Finale />} />
     <Route path="/legacy" element={<Archive/>}/><Route path="/fans" element={<Fans/>}/>
-    <Route path="/matches" element={<Matches />} />\n    <Route path="/rules" element={<Rules />} />
+    <Route path="/matches" element={<Matches />} />
+    <Route path="/rules" element={<Rules />} />
     <Route path="/upcoming" element={<UpcomingMatches />} />
     <Route path="/live/:matchId" element={<LiveMatch />} />
     <Route path="/teams" element={<Teams />} />

@@ -16,8 +16,8 @@ export const MatchExportComponent: React.FC<Props> = ({ matchId, matchLabel = "m
     const [matchRes, inningsRes, battingRes, bowlingRes, ballsRes, subsRes, extrasRes] = await Promise.all([
       supabase.from("matches").select("*").eq("id", matchId).single(),
       supabase.from("innings").select("*").eq("match_id", matchId).order("inning_number"),
-      supabase.from("batting").select("*"),
-      supabase.from("bowling").select("*"),
+      supabase.from("batting").select("*, player:players(full_name)"),
+      supabase.from("bowling").select("*, player:players(full_name)"),
       supabase.from("ball_by_ball").select("*").order("created_at"),
       supabase.from("substitutions").select("*").eq("match_id", matchId),
       supabase.from("extras").select("*"),
@@ -116,22 +116,16 @@ export const MatchExportComponent: React.FC<Props> = ({ matchId, matchLabel = "m
     setBusy(true);
     try {
       const d = await fetchMatchData();
-      exportToPDF(`${matchLabel} Summary`, [
-        { heading: "Match", rows: [
-          ["Field", "Value"],
-          ["Date", d.match?.date ?? ""],
-          ["Status", d.match?.status ?? ""],
-          ["Result", d.match?.result ?? ""],
-          ["Winner", d.match?.winner ?? ""],
-        ]},
-        { heading: "First Innings", rows: [
-          ["Innings", "Runs", "Wickets", "Balls"],
-          ...(d.innings[0] ? [[d.innings[0].inning_number, d.innings[0].total_runs, d.innings[0].wickets_fall, d.innings[0].legal_balls]] : []),
-        ]},
-        { heading: "Second Innings", rows: [
-          ["Innings", "Runs", "Wickets", "Balls"],
-          ...(d.innings[1] ? [[d.innings[1].inning_number, d.innings[1].total_runs, d.innings[1].wickets_fall, d.innings[1].legal_balls]] : []),
-        ]},
+      const inningsSections=(inn:any,label:string)=>[
+        {heading:label+" Score",rows:[["Runs","Wickets","Legal balls","Extras"],...(inn?[[inn.total_runs,inn.wickets_fall,inn.legal_balls,inn.extras_total]]:[])]},
+        {heading:label+" Batting",rows:[["Batter","Runs","Balls","4s","6s","Strike rate","Dismissal"],...d.batting.filter((x:any)=>x.innings_id===inn?.id).map((x:any)=>[x.player?.full_name||x.player_id,x.runs,x.balls,x.fours,x.sixes,x.strike_rate??"",x.dismissal_type||(x.is_out?"Out":"Not out")])]},
+        {heading:label+" Bowling",rows:[["Bowler","Legal balls","Runs conceded","Wickets"],...d.bowling.filter((x:any)=>x.innings_id===inn?.id).map((x:any)=>[x.player?.full_name||x.bowler_id,x.legal_balls,x.runs_conceded,x.wickets])]},
+        {heading:label+" Extras",rows:[["Type","Count","Runs"],...d.extras.filter((x:any)=>x.innings_id===inn?.id).map((x:any)=>[x.kind,x.count,x.added_runs])]},
+      ];
+      exportToPDF(`${matchLabel} Full Match Report`, [
+        {heading:"Match Summary",rows:[["Field","Value"],["Match",matchLabel],["Date",d.match?.date??""],["Status",d.match?.status??""],["Venue",d.match?.venue??""],["Result",d.match?.result??""],["Winner",d.match?.winner??""],["Margin",d.match?.margin_value?`${d.match.margin_value} ${d.match.margin_type}`:""]]},
+        ...inningsSections(d.innings[0],"First Innings"),
+        ...inningsSections(d.innings[1],"Second Innings"),
       ]);
       setStatus("PDF exported");
     } catch (e) {
@@ -147,7 +141,7 @@ export const MatchExportComponent: React.FC<Props> = ({ matchId, matchLabel = "m
       <div className="space-y-2">
         <button disabled={busy} onClick={handleExportCSV} className="w-full py-3 px-3 bg-ember hover:bg-ember/80 disabled:opacity-50 text-white rounded-lg font-semibold transition-colors">Download CSV</button>
         <button disabled={busy} onClick={handleExportXLSX} className="w-full py-3 px-3 bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white rounded-lg font-semibold transition-colors">Download Excel (XLSX, 10 sheets)</button>
-        <button disabled={busy} onClick={handleExportPDF} className="w-full py-3 px-3 bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white rounded-lg font-semibold transition-colors">Download PDF Summary</button>
+        <button disabled={busy} onClick={handleExportPDF} className="w-full py-3 px-3 bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white rounded-lg font-semibold transition-colors">Download Full Match Report PDF</button>
         <button disabled={busy} onClick={async () => { const d = await fetchMatchData(); exportToJSON(`${matchLabel}-backup.json`, d); setStatus("JSON backup exported"); }} className="w-full py-3 px-3 bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white rounded-lg font-semibold transition-colors">Download JSON Backup</button>
       </div>
       {status && <p className="mt-2 text-white/70 text-sm">{status}</p>}
