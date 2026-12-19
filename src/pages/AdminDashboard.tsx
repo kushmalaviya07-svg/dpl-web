@@ -89,22 +89,16 @@ export const AdminDashboard: React.FC = () => {
           const remaining=squad.filter(c=>!used.has(c.id));
           const available=pool.filter(c=>!replacements.some(r=>r.in_id===c.id));
           if(!remaining.length||!available.length){alert('No more eligible replacements');break;}
-          const pick=window.prompt('Unavailable player (enter number):
-'+remaining.map((c,i)=>`${i+1}. ${c.name}`).join('
-'));
+          const pick=window.prompt('Unavailable player (enter number):\\n'+remaining.map((c,i)=>`${i+1}. ${c.name}`).join('\\n'));
           if(pick===null) return;
           const outgoing=remaining[Number(pick)-1];if(!outgoing) throw new Error('Invalid player selection');
-          const choice=window.prompt('Emergency replacement pool (enter number):
-'+available.map((c,i)=>`${i+1}. ${c.name}`).join('
-'));
+          const choice=window.prompt('Emergency replacement pool (enter number):\\n'+available.map((c,i)=>`${i+1}. ${c.name}`).join('\\n'));
           if(choice===null) return;
           const incoming=available[Number(choice)-1];if(!incoming) throw new Error('Invalid replacement selection');
           replacements.push({out_id:outgoing.id,in_id:incoming.id});used.add(outgoing.id);
         }
         const names=squad.map(c=>{const r=replacements.find(x=>x.out_id===c.id);return r?pool.find(x=>x.id===r.in_id)?.name+' (replacement for '+c.name+')':c.name});
-        if(!window.confirm(`Confirm Playing 10 — ${teamName}:
-${names.join('
-')}`)) return;
+        if(!window.confirm(`Confirm Playing 10 — ${teamName}:\\n${names.join('\\n')}`)) return;
       }
       const {error}=await supabase.rpc('rpc_start_match_10',{p_match_id:matchId,p_toss_winner:form.winner,p_toss_decision:form.decision,p_replacements:replacements});
       if (error) throw error;
