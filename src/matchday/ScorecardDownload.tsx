@@ -22,7 +22,7 @@ function sections({snapshot,teams,lineups,names}:Props){
     const events=snapshot.ballByBall.filter(b=>b.innings_id===i.id&&b.event_type!=='strike_swap');
     const batting=snapshot.batting.filter(b=>b.innings_id===i.id);
     const bowling=snapshot.bowling.filter(b=>b.innings_id===i.id);
-    const played=unique([...events.flatMap(b=>[b.batsman_id,b.non_striker_id]),...batting.map(b=>b.player_id)]);
+    const played=unique([...events.flatMap(b=>[b.batsman_id,b.non_striker_id]),...batting.map(b=>b.player_id),...(i.retired_hurt_ids??[])]);
     const left=unique([...played,...squad(i.batting_team_id)]);
     const right=unique([...events.map(b=>b.bowler_id),...bowling.map(b=>b.bowler_id),...squad(i.bowling_team_id)]);
     if(!bat||!bowl||!squad(bat.id).length||!squad(bowl.id).length||[...left,...right].some(id=>!names[id]))return null;
@@ -104,7 +104,7 @@ export async function scorecardPNG(props:Props){
       if(l){
         const t=batting.find(v=>v.player_id===l);
         const active=played.includes(l);
-        const status=!active?'Did not bat':!t?.is_out?'Not out':t.dismissal_type==='run_out'?'Run out':
+        const status=!active?'Did not bat':!t?.is_out?(i.retired_hurt_ids?.includes(l)?'Retired hurt':'Not out'):t.dismissal_type==='run_out'?'Run out':
           t.dismissal_type&&t.dismissal_type!=='simple_out'?String(t.dismissal_type).replace(/_/g,' '):'Out';
         label(names[l],84,y+26,36,421,ink);
         label(status,84,y+60,26,420,status==='Not out'?'#006a55':muted);

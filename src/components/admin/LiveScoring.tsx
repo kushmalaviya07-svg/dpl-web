@@ -19,7 +19,7 @@ interface LiveScoringProps {
 const slotLabels = {bowler:"bowler", striker:"striker", non_striker:"non-striker"};
 type PlayerSlot = keyof typeof slotLabels;
 type Dialog =
-  | {kind:"correct";slot:PlayerSlot;previous:string;choices:SelectablePlayer[];inning:string;version:string}
+  | {kind:"correct"|"retire";slot:PlayerSlot;previous:string;choices:SelectablePlayer[];inning:string;version:string}
   | { kind: "next_batter" }
   | { kind: "next_bowler" }
   | { kind: "openers" }
@@ -122,7 +122,8 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
     !deliveries.some(b=>b.over_number>=nextBowlingOver);
   const usedBatter = (id:string)=>deliveries.some(b=>b.batsman_id===id||b.non_striker_id===id);
 
-  async function openCorrection(slot:PlayerSlot,previous:string) {
+  async function openCorrection(slot:PlayerSlot,previous:string,retire=false) {
+    if(retire && (slot==="bowler" || selectionBlocked))return;
     if(pending||dialog||!innings||snapshot.isStale)return;
     setPending(true);
     setLastError(null);
@@ -132,28 +133,36 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
       if(error)throw error;
       const choices=((data||[]) as SelectablePlayer[]).filter(p=>{
         if(p.player_id===previous)return false;
-        if(!bowling)return !p.is_out&&!usedBatter(p.player_id);
+        if(!bowling)return !p.is_out&&(retire||!usedBatter(p.player_id));
         return (nextBowlingOver===1||!p.limit_reached)&&
           !deliveries.some(b=>b.over_number===nextBowlingOver-1&&b.bowler_id===p.player_id);
       }).map(p=>({...p,is_consecutive:false,limit_reached:false}));
       if(!choices.length)throw Error("No other eligible player for this selection.");
-      setDialog({kind:"correct",slot,previous,choices,inning:innings.id,version:innings.updated_at});
+      setDialog({kind:retire?"retire":"correct",slot,previous,choices,inning:innings.id,version:innings.updated_at});
     } catch(e){setLastError((e as Error).message);}
     finally {setPending(false);}
   }
 
   async function saveCorrection(ids:string[]) {
-    if(pending||dialog?.kind!=="correct"||!ids[0])return;
+    if(pending||(dialog?.kind!=="correct"&&dialog?.kind!=="retire")||!ids[0])return;
     setPending(true);
     setDialog(null);
     try {
-      const {error}=await supabase.rpc("dpl65_correct_player",{
+      const {error}=await supabase.rpc(dialog.kind==="retire"?"dpl87_retire_hurt":"dpl65_correct_player",{
         p_innings:dialog.inning,p_slot:dialog.slot,p_previous:dialog.previous,
         p_player:ids[0],p_version:dialog.version
       });
       if(error)throw error;
     } catch(e){setLastError("Player change failed: "+(e as Error).message);}
     finally {try {await snapshot.refreshScore();} finally {setPending(false);}}
+  }
+
+  function retireButton(slot:"striker"|"non_striker",id:string){
+    if(!id||selectionBlocked)return null;
+    return <button type="button" disabled={pending||!!dialog}
+      aria-label={"Retired hurt · "+slotLabels[slot]+" · "+creaseName(id)}
+      className="block mt-2 rounded-lg border border-sky-300/50 px-3 py-2 text-xs font-bold text-sky-200 disabled:opacity-50"
+      onClick={()=>openCorrection(slot,id,true)}>Retired Hurt</button>;
   }
 
   function editButton(slot:PlayerSlot,id:string){
@@ -464,11 +473,13 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
           <div className="text-white/40 text-xs">STRIKER</div>
           <div className="text-white font-medium">{creaseName(striker) || "— select —"}</div>{striker&&<p className="text-white/60">{batterFigures(striker)}</p>}
           {editButton("striker",striker)}
+          {retireButton("striker",striker)}
         </div>
         <div>
           <div className="text-white/40 text-xs">NON-STRIKER</div>
           <div className="text-white font-medium">{creaseName(nonStriker) || "— select —"}</div>{nonStriker&&<p className="text-white/60">{batterFigures(nonStriker)}</p>}
           {editButton("non_striker",nonStriker)}
+          {retireButton("non_striker",nonStriker)}
         </div>
         <div className="col-span-2">
           <div className="text-white/40 text-xs">BOWLER</div>
@@ -585,6 +596,12 @@ export const LiveScoring: React.FC<LiveScoringProps> = ({ matchId }) => {
         open title={"Edit "+slotLabels[dialog.slot]}
         subtitle={"Replacing "+creaseName(dialog.previous)+" · Earlier scores stay unchanged"}
         players={dialog.choices} accentColor={accent} confirmLabel="Save change"
+        onConfirm={saveCorrection} onClose={()=>setDialog(null)}
+      />}
+      {dialog?.kind==="retire" && <PlayerSelectDialog
+        open title="Select Next Batter"
+        subtitle={creaseName(dialog.previous)+" · Retired hurt ("+slotLabels[dialog.slot]+"). No wicket or ball. Can return later."}
+        players={dialog.choices} accentColor={accent} confirmLabel="Confirm retired hurt"
         onConfirm={saveCorrection} onClose={()=>setDialog(null)}
       />}
       {/* Next batter */}

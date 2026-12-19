@@ -150,6 +150,7 @@ export function InningsCard({side,snapshot,teams,names}:{
   }
   const batting=snapshot.batting.filter(b=>b.innings_id===side.id);
   batting.forEach(b=>order.add(b.player_id));
+  for(const id of side.retired_hurt_ids??[]) order.add(id);
   if(active){order.add(side.striker_id);order.add(side.non_striker_id);}
   const bowling=snapshot.bowling.filter(b=>b.innings_id===side.id)
     .sort((a,b)=>balls.findIndex(x=>x.bowler_id===a.bowler_id)-balls.findIndex(x=>x.bowler_id===b.bowler_id));
@@ -169,7 +170,7 @@ export function InningsCard({side,snapshot,teams,names}:{
           {[...order].filter(Boolean).map(id=>{
             const b=batting.find(row=>row.player_id===id);
             const status=b?.is_out?(b.dismissal_type==='run_out'?'Run out':b.dismissal_type==='simple_out'?'Out':b.dismissal_type?.replace(/_/g,' ')||'Out')
-              :active&&id===side.striker_id?'On strike':active&&id===side.non_striker_id?'Non-striker':'Not out';
+              :side.retired_hurt_ids?.includes(id)?'Retired hurt':active&&id===side.striker_id?'On strike':active&&id===side.non_striker_id?'Non-striker':'Not out';
             return <tr key={id}>
               <td style={{whiteSpace:'normal',minWidth:90}}><Link to={'/player/'+id}>{names[id]||'Player'}</Link>
                 <small className={'block capitalize '+(b?.is_out?'text-white/60':'text-lime-300')}>{status}</small></td>
