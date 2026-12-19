@@ -6,9 +6,9 @@ type Ball = {
   innings_id:string; over_number:number; event_type:string; batsman_scored_runs:number;
   bowler_id:string; dismissal_flag:boolean; runs_scored?:Record<string,number>;
 };
-type Over = {number:number; balls:Ball[]; extraBalls:string[]; runs:number; wickets:number; bowler:string; total:number; lost:number};
+type Over = {number:number; deliveries:Ball[]; legalCount:number; runs:number; wickets:number; bowler:string; total:number; lost:number};
 const skip=new Set(['strike_swap','dead_ball','over_complete','innings_break','match_won','final_champion','fifty','hundred']);
-const empty=(number:number):Over=>({number,balls:[],extraBalls:[],runs:0,wickets:0,bowler:'',total:0,lost:0});
+const empty=(number:number):Over=>({number,deliveries:[],legalCount:0,runs:0,wickets:0,bowler:'',total:0,lost:0});
 const runs=(b:Ball)=>Number(b.batsman_scored_runs||0)+Number(b.runs_scored?.extras||0);
 function mark(b:Ball){
   const n=runs(b);
@@ -41,24 +41,21 @@ export function groupOvers(events:Ball[]){
     total+=runs(b);
     if(b.dismissal_flag||b.event_type==='wicket'){row.wickets++;lost++;}
     row.total=total;row.lost=lost;
-    if(b.event_type==='wide'||b.event_type==='no_ball'){
-      row.extraBalls.push('Before ball '+(row.balls.length+1)+' · '+mark(b));
-    }else row.balls.push(b);
+    row.deliveries.push(b);
+    if(b.event_type!=='wide'&&b.event_type!=='no_ball')row.legalCount++;
   }
   return {groups,wides,noBalls,byes,legByes};
 }
 
 function Slots({over}:{over:Over}){
-  return <>
-    <div className="ot-slots">
-      {Array.from({length:6},(_,idx)=>{
-        const b=over.balls[idx];
-        return <span key={idx} data-kind={b?(b.dismissal_flag?'wicket':b.event_type):'empty'}
-          aria-label={'Ball '+(idx+1)+', '+(b?mark(b):'not bowled')}>{b?mark(b):''}</span>;
-      })}
-    </div>
-    {over.extraBalls.length>0&&<div className="ot-illegal">{over.extraBalls.map((v,k)=><span key={k}>{v}</span>)}</div>}
-  </>;
+  const remaining=Math.max(0,6-over.legalCount);
+  return <div className="ot-slots" aria-label="Deliveries in order">
+    {over.deliveries.map((b,idx)=>
+      <span key={idx} data-kind={b.dismissal_flag?'wicket':b.event_type}
+        aria-label={'Delivery '+(idx+1)+', '+mark(b)}>{mark(b)}</span>)}
+    {Array.from({length:remaining},(_,idx)=>
+      <span key={'empty-'+idx} data-kind="empty" aria-label={'Ball '+(over.legalCount+idx+1)+' not bowled'}/>)}
+  </div>;
 }
 
 type Props={snapshot:MatchSnapshot;teams:{id:string;short_name:string}[];names:Record<string,string>};
@@ -104,7 +101,7 @@ export function OverTracker({snapshot,teams,names}:Props){
       <div className="ot-scroll">
         {past.map(o=><div className="ot-row" key={o.number}>
           <div className="ot-head"><strong>{score(o)}</strong><b>{o.total}/{o.lost}</b></div>
-          <div className="ot-bowler">{names[o.bowler]||'Bowler'}{o.balls.length<6?' · '+o.balls.length+'/6 balls':''}</div>
+          <div className="ot-bowler">{names[o.bowler]||'Bowler'}{o.legalCount<6?' · '+o.legalCount+'/6 balls':''}</div>
           <Slots over={o}/>
         </div>)}
       </div>

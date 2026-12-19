@@ -4,7 +4,6 @@ import {OverTracker} from '../matchday/OverTracker';
 import {SponsorSpotlight} from "../components/next/SponsorSpotlight";
 import {useAchievementEvents} from '../components/028/AchievementEvents';
 import {AchievementSound} from '../components/028/AchievementSound';
-import {FanPoll} from '../components/028/FanPoll';
 import { MatchInsights } from '../components/028/MatchInsights';
 import { Link } from 'react-router-dom';
 import React, { useEffect, useState } from 'react';
@@ -122,7 +121,6 @@ export const LiveMatch: React.FC = () => {
         </div>}
         {innings&&<MatchPulse snapshot={snapshot} names={names} photos={photos} bat={battingSide?.short_name||"Batting"} bowl={bowlingSide?.short_name||"Bowling"} quota={quota} maxWickets={maxWickets}/>}
         {lineups.some(l=>l.playing_9?.length>0)&&<details className="bg-graphite/50 border border-white/10 rounded-xl p-4 mb-4"><summary className="cursor-pointer font-bold text-white">Match lineups</summary><div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">{lineups.map(l=><section key={l.team_id}><h3 className="font-bold text-lime-300">{teams.find(t=>t.id===l.team_id)?.short_name} · {l.playing_9?.length||0} playing</h3>{(l.playing_9||[]).map(id=>{const r=replacements.find(x=>x.team_id===l.team_id&&x.player_in_id===id);return <p key={id} className="text-sm py-1">{names[id]||'Player'}{r&&<span className="text-amber-300"> · replaces {names[r.player_out_id]||'unavailable player'}</span>}</p>})}</section>)}</div></details>}
-        <FanPoll key={match.id+"-winner"} kind="winner" scopeId={match.id} closed={finished||bothDone}/>{finished&&<FanPoll key={match.id+"-pom"} kind="audience_pom" scopeId={match.id}/>}
         <MatchInsights snapshot={snapshot} names={names} teams={teams} quota={quota}/>
         {/* Sync status */}
         <div className="text-center text-white/30 text-xs mt-4">
