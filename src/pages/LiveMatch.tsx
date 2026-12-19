@@ -1,6 +1,6 @@
 import {ScorecardDownload} from '../matchday/ScorecardDownload';
 import {ClosingOver,Face,MatchPulse} from '../matchday/MatchPulse';
-import {LastSix043} from '../components/legends/PlayerLegends';
+import {OverTracker} from '../matchday/OverTracker';
 import {SponsorSpotlight} from "../components/next/SponsorSpotlight";
 import {useAchievementEvents} from '../components/028/AchievementEvents';
 import {AchievementSound} from '../components/028/AchievementSound';
@@ -111,6 +111,7 @@ export const LiveMatch: React.FC = () => {
           </div>
         )}
 
+        {innings&&<OverTracker key={match.id} snapshot={snapshot} teams={teams} names={names} pendingBowler={!!nextBowlerPending}/>}
         {finished && snapshot.innings.length===2 &&
           <ScorecardDownload key={match.id} snapshot={snapshot} names={names} teams={teams} lineups={lineups}/>}
         {snapshot.innings.length>0 && <div>
@@ -120,7 +121,6 @@ export const LiveMatch: React.FC = () => {
           )}
         </div>}
         {innings&&<MatchPulse snapshot={snapshot} names={names} photos={photos} bat={battingSide?.short_name||"Batting"} bowl={bowlingSide?.short_name||"Bowling"} quota={quota} maxWickets={maxWickets}/>}
-        {innings&&<LastSix043 balls={snapshot.ballByBall.filter(b=>b.innings_id===innings.id)}/>}
         {lineups.some(l=>l.playing_9?.length>0)&&<details className="bg-graphite/50 border border-white/10 rounded-xl p-4 mb-4"><summary className="cursor-pointer font-bold text-white">Match lineups</summary><div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">{lineups.map(l=><section key={l.team_id}><h3 className="font-bold text-lime-300">{teams.find(t=>t.id===l.team_id)?.short_name} · {l.playing_9?.length||0} playing</h3>{(l.playing_9||[]).map(id=>{const r=replacements.find(x=>x.team_id===l.team_id&&x.player_in_id===id);return <p key={id} className="text-sm py-1">{names[id]||'Player'}{r&&<span className="text-amber-300"> · replaces {names[r.player_out_id]||'unavailable player'}</span>}</p>})}</section>)}</div></details>}
         <FanPoll key={match.id+"-winner"} kind="winner" scopeId={match.id} closed={finished||bothDone}/>{finished&&<FanPoll key={match.id+"-pom"} kind="audience_pom" scopeId={match.id}/>}
         <MatchInsights snapshot={snapshot} names={names} teams={teams} quota={quota}/>
