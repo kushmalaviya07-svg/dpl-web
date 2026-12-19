@@ -24,6 +24,7 @@ const Archive=lazy(()=>import("./pages/NextEra").then(m=>({default:m.Archive})))
 const Fans=lazy(()=>import("./pages/NextEra").then(m=>({default:m.Fans})));
 const AuctionHistory028=lazy(()=>import("./pages/Insights028").then(m=>({default:m.AuctionHistory028})));
 const Profile028=lazy(()=>import("./pages/Insights028").then(m=>({default:m.Profile028})));
+const TournamentHistory=lazy(()=>import("./pages/TournamentHistory").then(m=>({default:m.TournamentHistory})));
 const Control028=lazy(()=>import("./pages/Insights028").then(m=>({default:m.Control028})));
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -44,7 +45,7 @@ const App = () => (
     {/* Public site */}
     <Route path="/" element={<Home />} />
     <Route path="/finale" element={<Finale />} />
-    <Route path="/legacy" element={<Archive/>}/><Route path="/fans" element={<Fans/>}/>
+    <Route path="/legacy" element={<Archive/>}/><Route path="/history" element={<TournamentHistory/>}/><Route path="/fans" element={<Fans/>}/>
     <Route path="/matches" element={<Matches />} />
     <Route path="/rules" element={<Rules />} />
     <Route path="/upcoming" element={<UpcomingMatches />} />
