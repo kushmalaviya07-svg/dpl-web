@@ -108,9 +108,9 @@ export function HomeAward({revision}:{revision:string}){
   },[revision]);
   const leader=leaders[0];
   if(!leader&&!loading)return null;
-  return <section className="pulse-award" aria-label="Current tournament MVP leader">
-    {leader?.photo?<img src={leader.photo} alt="" className="pulse-award-photo"/>:<Face name={leader?.name||"MVP"} />}
+  return <Link className="pulse-award" to="/leaders" aria-label="Current tournament MVP leader; view season statistics">
+    <Face name={leader?.name||"MVP"} photo={leader?.photo||undefined}/>
     <div><small>★ CURRENT MVP LEADER · #1 IN SEASON</small><strong>{loading&&!leader?"Calculating MVP leaderboard…":leader?.name}</strong><span>{leader?leader.team+" · "+leader.points+" MVP POINTS":"Season leaderboard will appear after scoring"}</span></div>
-    <Link to="/leaders" aria-label="View season statistics">↗</Link>
-  </section>;
+    <span aria-hidden="true">↗</span>
+  </Link>;
 }
