@@ -1,3 +1,4 @@
+import { FinalLineups, type FinalSetup, type Swap } from "../components/admin/FinalLineups";
 import { Connection } from '../components/028/Connection';
 import "./adminControlArena.css";
 import React, { useState } from "react";
@@ -69,6 +70,24 @@ export const AdminDashboard: React.FC = () => {
   }, [user, active, loadAll]);
 
   // ---- Toss + start match (real functionality for pre-match setup) ----
+  const [finalSetup,setFinalSetup]=useState<FinalSetup|null>(null);
+  async function publishLineups(matchId:string,form:{winner:string;decision:string},replacements:Swap[]){
+      const {error}=await supabase.rpc('rpc_start_match_10',{p_match_id:matchId,p_toss_winner:form.winner,p_toss_decision:form.decision,p_replacements:replacements});
+      if (error) throw error;
+
+      setFinalSetup(null);
+      await loadAll();
+      setSelectedMatchId(matchId);
+      setActive("scoring");
+  }
+  async function startFinal(swaps:Swap[]){
+    if(!finalSetup||busy)return;
+    setBusy(true);
+    try {await publishLineups(finalSetup.matchId,finalSetup,swaps);}
+    catch(e){alert((e as Error).message);}
+    finally{setBusy(false);}
+  }
+
   const startMatch = async (matchId: string) => {
     const form = tossForm[matchId];
     if (!form?.winner || !form.decision) return;
@@ -78,6 +97,14 @@ export const AdminDashboard: React.FC = () => {
       if(mtError || !mts || mts.length!==2) throw new Error(mtError?.message || 'Match teams not found');
       const {data: candidates,error: poolError}=await supabase.from('auction_candidates').select('id,name,kind,team_id,player_id').order('name');
       if(poolError) throw poolError;
+      if(matches.find(m=>m.id===matchId)?.match_type==='final'){
+        const finalists=mts.map(t=>t.team_id);
+        const list=candidates||[];
+        if(finalists.some(id=>list.filter(p=>p.team_id===id&&['owner','retained','sold'].includes(p.kind)).length!==10))
+          throw Error('Each finalist needs 10 auction-assigned players');
+        setFinalSetup({matchId,...form,finalists,candidates:list});
+        return;
+      }
       const pool=(candidates||[]).filter(c=>c.kind==='candidate'&&!c.team_id);
       const replacements: {out_id:string,in_id:string}[]=[];
       for(const {team_id:tid} of mts){
@@ -100,12 +127,7 @@ export const AdminDashboard: React.FC = () => {
         const names=squad.map(c=>{const r=replacements.find(x=>x.out_id===c.id);return r?pool.find(x=>x.id===r.in_id)?.name+' (replacement for '+c.name+')':c.name});
         if(!window.confirm(`Confirm Playing 10 — ${teamName}:\\n${names.join('\\n')}`)) return;
       }
-      const {error}=await supabase.rpc('rpc_start_match_10',{p_match_id:matchId,p_toss_winner:form.winner,p_toss_decision:form.decision,p_replacements:replacements});
-      if (error) throw error;
-
-      await loadAll();
-      setSelectedMatchId(matchId);
-      setActive("scoring");
+      await publishLineups(matchId,form,replacements);
     } catch (e) {
       alert((e as Error).message);
     } finally {
@@ -172,6 +194,8 @@ export const AdminDashboard: React.FC = () => {
         </aside>
 
         <main className="arena-main">
+          {finalSetup&&<FinalLineups setup={finalSetup} teams={teams} busy={busy}
+            close={()=>setFinalSetup(null)} start={startFinal}/>}
           <div className="arena-pagebar"><div><span>CONTROL ARENA</span><b>/</b><strong>{NAV.find(n => n.key === active)?.label.toUpperCase()}</strong></div><div className="arena-pagebar-right"><span><i/> DATABASE LINK ACTIVE</span><small>LIVE SYNC · 3 SEC</small></div></div>
           {active === "dashboard" && (
             <div className="arena-dashboard">
@@ -252,11 +276,11 @@ export const AdminDashboard: React.FC = () => {
                             disabled={busy || mt.length !== 2 || !mt.some(t => t.id === tossForm[m.id]?.winner) || !tossForm[m.id]?.decision}
                             className="py-2 px-4 bg-ember hover:bg-ember/80 disabled:opacity-40 text-white rounded-lg text-sm font-semibold"
                           >
-                            START MATCH
+                            {m.match_type==='final'?'REVIEW FINAL LINEUPS':'START MATCH'}
                           </button>
                         </div>
                         <p className="text-white/30 text-xs">
-                          Requires 10 auction-assigned players per team. Optional emergency replacements before match.
+                          {m.match_type==='final'?'Optional DPL replacements · Review both teams before starting.':'Requires 10 auction-assigned players per team. Optional emergency replacements before match.'}
                         </p>
                       </div>
                     );
