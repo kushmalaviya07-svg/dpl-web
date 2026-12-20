@@ -1,0 +1,28 @@
+.ne-home main .crown94{
+ font-family:Arial,sans-serif;position:relative;isolation:isolate;overflow:hidden;color:white;
+ background:radial-gradient(ellipse at 28% 55%,#532079 0%,transparent 52%),linear-gradient(116deg,#11091d,#27103f 42%,#10091e 80%);
+ border-bottom:1px solid #bf914d;
+}
+.crown94:before,.crown94:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+.crown94:before{background:repeating-linear-gradient(118deg,transparent 0 86px,#f6d9950e 87px,transparent 89px 116px,#a68af50a 117px 170px)}
+.crown94:after{background:radial-gradient(ellipse at 50% 105%,#f4ac3c44,transparent 42%),radial-gradient(circle,#ffe9ac 1px,transparent 1.6px) 12px 15px/103px 121px,radial-gradient(circle,#ffd16b 1px,transparent 2px) 30px 22px/177px 83px;opacity:.6;mask-image:linear-gradient(90deg,#000,transparent 55%,#000)}
+.cup94{max-width:1250px;margin:auto;display:flex;align-items:center;justify-content:space-evenly;padding:clamp(24px,4vw,62px) 4%;gap:3%}
+.crest94{width:43%;position:relative;aspect-ratio:1;display:grid;place-items:center}
+.crest94:before{content:"";position:absolute;inset:1%;border:1px solid #ffdb8c91;outline:1px solid #fadc842e;outline-offset:8px;border-radius:50%;box-shadow:0 0 64px #b956ff38}
+.crest94 img{position:absolute;width:100%;height:100%;object-fit:contain;mask-image:radial-gradient(ellipse,#000 52%,transparent 71%)}
+.title94{text-align:center;position:relative}
+.season94,.title94 a{display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:800}
+.season94{letter-spacing:.2em;color:#ffda89;font-size:clamp(12px,1.2vw,17px)}
+.ne-home .crown94 h1{display:block;margin:18px 0 0;font:italic 1000 clamp(96px,14vw,192px)/.85 Arial,sans-serif;letter-spacing:-.065em;color:#fff}
+.crown94 h1 strong,.crown94 h1 span{display:block;font-weight:1000}
+.crown94 h1 strong{padding-right:.16em;margin-right:-.08em;background:linear-gradient(#fff7cd 10%,#ffdc79 53%,#e6a643 86%,#fff3ac);background-clip:text;color:transparent;filter:drop-shadow(0 5px 0 #724117)}
+.crown94 h1 span{font-size:.358em;letter-spacing:-.045em;margin-top:.22em}
+.result94{margin:22px auto 18px;font-size:clamp(17px,1.65vw,24px);font-weight:600;color:#efe4ff}
+.crown94 .title94 a{color:#201032;background:#ffda85;border-radius:99px;padding:13px 24px;text-decoration:none;font-size:15px}
+.crown94 .title94 a:hover{background:#fff0bd}
+@media(max-width:680px){
+ .cup94{flex-direction:column;gap:24px;padding:26px 10px 32px}
+ .crest94{width:min(57vw,245px)}
+ .ne-home .crown94 h1{font-size:min(29vw,140px);margin-top:10px}
+ .result94{margin:16px auto 12px}
+}
