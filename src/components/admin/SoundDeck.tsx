@@ -138,12 +138,14 @@ export const SoundDeck: React.FC = () => {
     const skipped:string[]=[];
     try {
       for(const file of selected){
-        const ext=file.name.split('.').pop()?.toLowerCase()||'';
+        // Windows may label transferred MP3s as video/mpeg or omit the MIME type.
+        const filename=file.name.replace(/(?:\.mp3)?\.mpeg$/i,'.mp3');
+        const ext=filename.split('.').pop()?.toLowerCase()||'';
         const extension=Object.prototype.hasOwnProperty.call(formats,ext)?ext:file.type==='audio/mpeg'?'mp3':'';
         if(!extension||!file.size||!new Audio().canPlayType(formats[extension])){
           skipped.push(file.name);continue;
         }
-        const name=file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();
+        const name=filename.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();
         const blob=new Blob([await file.arrayBuffer()],{type:formats[extension]});
         await writeTrack(db,{id:crypto.randomUUID(),name:name||'Untitled audio',category:'Custom',blob,extension,favorite:false,createdAt:Date.now()});
         saved++;
@@ -213,7 +215,7 @@ export const SoundDeck: React.FC = () => {
     </div>
     <div className="flex gap-2 mb-3">
       <button type="button" onClick={()=>fileRef.current?.click()} disabled={adding||loading} className="flex-1 rounded-xl bg-gradient-to-r from-lime-300 to-lime-200 py-3 text-xs font-black tracking-wider text-slate-950 shadow-[0_5px_22px_#a3e63525] hover:brightness-110 disabled:opacity-50"><span className="inline-flex items-center gap-2"><FolderUp className="h-4 w-4"/>{adding?'IMPORTING…':'UPLOAD SOUND EFFECTS'}</span></button>
-      <input ref={fileRef} type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.flac,.webm" multiple className="hidden" onChange={e=>void addFiles(e.target.files)}/>
+      <input ref={fileRef} type="file" accept="audio/*,.mp3,.mpeg,.wav,.m4a,.aac,.ogg,.opus,.flac,.webm" multiple className="hidden" onChange={e=>void addFiles(e.target.files)}/>
       <button type="button" onClick={()=>{setCategory('All');setQuery('');}} className="rounded-xl border border-white/10 bg-white/5 px-3 text-white/60 hover:bg-white/10" title="Reset filters"><SlidersHorizontal className="h-4 w-4"/></button>
     </div>
     <p className="mb-2 text-xs text-white/70">Switching PCs? Download each song ↓ on the old PC, then upload the files here.</p>
