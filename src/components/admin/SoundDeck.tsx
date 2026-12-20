@@ -1,10 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AudioLines, Bookmark, FolderUp, Headphones, Music2, Play, Plus, Search, Square, Trash2, Volume2, X, Laugh, Flame, Trophy, PartyPopper, Sparkles, Pencil, SlidersHorizontal } from 'lucide-react';
+import { AudioLines, Download, Bookmark, FolderUp, Headphones, Music2, Play, Plus, Search, Square, Trash2, Volume2, X, Laugh, Flame, Trophy, PartyPopper, Sparkles, Pencil, SlidersHorizontal } from 'lucide-react';
 
 type SoundCategory = 'Funny' | 'Roast' | 'Entry' | 'Celebration' | 'Reaction' | 'Custom';
-type SoundTrack = { id: string; name: string; category: SoundCategory; blob: Blob; favorite: boolean; createdAt: number };
+type SoundTrack = { id: string; name: string; category: SoundCategory; blob: Blob; extension?:string; favorite: boolean; createdAt: number };
 const DB_NAME = 'dpl-local-sound-deck';
 const STORE = 'tracks';
+
+const formats:Record<string,string> = {mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4',aac:'audio/aac',ogg:'audio/ogg',opus:'audio/ogg',flac:'audio/flac',webm:'audio/webm'};
+function downloadSong(track:SoundTrack){
+  const url=URL.createObjectURL(track.blob);
+  const a=document.createElement('a');
+  a.href=url;
+  a.download=track.name.replace(/[\\/:*?"<>|]/g,'_')+'.'+(track.extension||'mp3');
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
 
 function openSoundDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -27,8 +37,10 @@ function readTracks(db: IDBDatabase): Promise<SoundTrack[]> {
 }
 function writeTrack(db: IDBDatabase, track: SoundTrack): Promise<void> {
   return new Promise((resolve, reject) => {
-    const req = db.transaction(STORE, 'readwrite').objectStore(STORE).put(track);
-    req.onsuccess = () => resolve(); req.onerror = () => reject(req.error);
+    const tx=db.transaction(STORE,'readwrite');
+    tx.oncomplete=()=>resolve();
+    tx.onabort=()=>reject(tx.error||new Error('Could not save audio. Check browser storage.'));
+    tx.objectStore(STORE).put(track);
   });
 }
 function removeTrack(db: IDBDatabase, id: string): Promise<void> {
@@ -50,6 +62,7 @@ export const SoundDeck: React.FC = () => {
   const [durations, setDurations] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [notice,setNotice]=useState('');
   const [adding, setAdding] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
@@ -79,7 +92,7 @@ export const SoundDeck: React.FC = () => {
 
   const stop = useCallback(() => {
     const audio = audioRef.current;
-    if (audio) { audio.pause(); audio.currentTime = 0; audio.src = ''; }
+    if (audio) { audio.onerror=null; audio.onended=null; audio.pause(); audio.currentTime = 0; audio.src = ''; }
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
     objectUrlRef.current = null;
     setPlayingId(null); setPlayingName('');
@@ -95,7 +108,7 @@ export const SoundDeck: React.FC = () => {
     audio.volume = volume;
     audioRef.current = audio;
     audio.onended = () => { if (audioRef.current === audio) { setPlayingId(null); setPlayingName(''); if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current); objectUrlRef.current = null; } };
-    audio.onerror = () => { setError(`Could not play ${track.name}. Try re-uploading the MP3.`); setPlayingId(null); setPlayingName(''); };
+    audio.onerror = () => { setError(`Could not play ${track.name}. Try converting the file to MP3.`); setPlayingId(null); setPlayingName(''); };
     audio.onloadedmetadata = () => { const d = audio.duration; if (Number.isFinite(d)) setDurations(old => ({ ...old, [track.id]: `${Math.floor(d / 60)}:${String(Math.floor(d % 60)).padStart(2, '0')}` })); };
     try { await audio.play(); setPlayingId(track.id); setPlayingName(track.name); setError(''); }
     catch { setError('Browser blocked playback. Click the sound button again, and check the PC audio output.'); setPlayingId(null); setPlayingName(''); }
@@ -114,17 +127,38 @@ export const SoundDeck: React.FC = () => {
   }, [playingId, stop]);
 
   const addFiles = async (files: FileList | null) => {
-    if (!files?.length || !dbRef.current) return;
-    setAdding(true); setError('');
+    if (!files?.length) return;
+    const db=dbRef.current;
+    const selected=Array.from(files);
+    if(fileRef.current)fileRef.current.value='';
+    setNotice('');setError('');
+    if(!db){setError('Local storage unavailable. Allow site data in this browser and reload.');return;}
+    setAdding(true);
+    let saved=0;
+    const skipped:string[]=[];
     try {
-      for (const file of Array.from(files)) {
-        if (!(file.type === 'audio/mpeg' || file.name.toLowerCase().endsWith('.mp3'))) continue;
-        const base = file.name.replace(/\.mp3$/i, '').replace(/[_-]+/g, ' ').trim();
-        await writeTrack(dbRef.current, { id: crypto.randomUUID(), name: base || 'Untitled audio', category: 'Custom', blob: file.slice(0, file.size, 'audio/mpeg'), favorite: false, createdAt: Date.now() });
+      for(const file of selected){
+        const ext=file.name.split('.').pop()?.toLowerCase()||'';
+        const extension=Object.prototype.hasOwnProperty.call(formats,ext)?ext:file.type==='audio/mpeg'?'mp3':'';
+        if(!extension||!file.size||!new Audio().canPlayType(formats[extension])){
+          skipped.push(file.name);continue;
+        }
+        const name=file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();
+        const blob=new Blob([await file.arrayBuffer()],{type:formats[extension]});
+        await writeTrack(db,{id:crypto.randomUUID(),name:name||'Untitled audio',category:'Custom',blob,extension,favorite:false,createdAt:Date.now()});
+        saved++;
       }
-      await refresh();
-    } catch (e) { setError((e as Error).message || 'Could not save audio locally.'); }
-    finally { setAdding(false); if (fileRef.current) fileRef.current.value = ''; }
+      if(skipped.length)setError('Empty or unsupported audio · '+skipped.join(', ')+'. Try MP3.');
+    } catch(e) {
+      setError('Import stopped. Check free space and browser storage. '+(e as Error).message);
+    } finally {
+      if(saved){
+        setCategory('All');setQuery('');
+        setNotice(saved+' of '+selected.length+' saved in this browser.');
+        await refresh().catch(()=>setError('Reload to see saved songs.'));
+      }
+      setAdding(false);
+    }
   };
 
   const updateTrack = async (track: SoundTrack, changes: Partial<SoundTrack>) => {
@@ -178,25 +212,27 @@ export const SoundDeck: React.FC = () => {
       <div className="mt-3 flex items-center gap-2"><Volume2 className="h-3.5 w-3.5 text-white/45"/><input aria-label="Master volume" className="flex-1 accent-lime-300" type="range" min="0" max="1" step="0.05" value={volume} onChange={e=>setVolume(Number(e.target.value))}/><span className="w-9 text-right text-[10px] tabular-nums text-white/55">{Math.round(volume*100)}%</span></div>
     </div>
     <div className="flex gap-2 mb-3">
-      <button type="button" onClick={()=>fileRef.current?.click()} disabled={adding} className="flex-1 rounded-xl bg-gradient-to-r from-lime-300 to-lime-200 py-3 text-xs font-black tracking-wider text-slate-950 shadow-[0_5px_22px_#a3e63525] hover:brightness-110 disabled:opacity-50"><span className="inline-flex items-center gap-2"><FolderUp className="h-4 w-4"/>{adding?'IMPORTING…':'UPLOAD SOUND EFFECTS'}</span></button>
-      <input ref={fileRef} type="file" accept="audio/mpeg,.mp3" multiple className="hidden" onChange={e=>void addFiles(e.target.files)}/>
+      <button type="button" onClick={()=>fileRef.current?.click()} disabled={adding||loading} className="flex-1 rounded-xl bg-gradient-to-r from-lime-300 to-lime-200 py-3 text-xs font-black tracking-wider text-slate-950 shadow-[0_5px_22px_#a3e63525] hover:brightness-110 disabled:opacity-50"><span className="inline-flex items-center gap-2"><FolderUp className="h-4 w-4"/>{adding?'IMPORTING…':'UPLOAD SOUND EFFECTS'}</span></button>
+      <input ref={fileRef} type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.opus,.flac,.webm" multiple className="hidden" onChange={e=>void addFiles(e.target.files)}/>
       <button type="button" onClick={()=>{setCategory('All');setQuery('');}} className="rounded-xl border border-white/10 bg-white/5 px-3 text-white/60 hover:bg-white/10" title="Reset filters"><SlidersHorizontal className="h-4 w-4"/></button>
     </div>
+    <p className="mb-2 text-xs text-white/70">Switching PCs? Download each song ↓ on the old PC, then upload the files here.</p>
+    {notice&&<p role="status" className="mb-2 text-xs text-lime-200">{notice}</p>}
+    {error&&<div role="alert" className="mt-3 rounded-lg border border-red-400/20 bg-red-500/10 p-2 text-xs text-red-200">{error}<button type="button" onClick={()=>setError('')} className="float-right"><X className="h-3 w-3"/></button></div>}
     <div className="relative mb-3"><Search className="absolute left-3 top-3 h-4 w-4 text-white/30"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search your sound effects…" className="w-full rounded-xl border border-white/10 bg-[#111d2c] py-2.5 pl-9 pr-3 text-xs placeholder:text-white/30"/></div>
     <div className="mb-3 flex flex-wrap gap-1.5">{(['All','Favorites',...categories] as const).map(c=><button type="button" key={c} onClick={()=>setCategory(c)} className={`rounded-full border px-2.5 py-1.5 text-[9px] font-bold tracking-wide transition ${category===c?'border-lime-300 bg-lime-300 text-slate-950':'border-white/10 bg-white/[.04] text-white/50 hover:border-white/25 hover:text-white/80'}`}>{c.toUpperCase()}</button>)}</div>
     <div className="mb-2 flex items-center justify-between"><span className="text-[9px] font-black tracking-[.2em] text-white/35">SOUND TRIGGER PADS</span><span className="text-[10px] tabular-nums text-white/35">{visible.length} EFFECT{visible.length===1?'':'S'}</span></div>
     <div className="sd-scroll grid grid-cols-3 gap-2 pr-1">
       {loading&&<p className="col-span-3 py-8 text-center text-sm text-white/40">Loading local sound library…</p>}
-      {!loading&&visible.length===0&&<div className="col-span-3 rounded-xl border border-dashed border-white/10 py-9 text-center text-white/35"><Music2 className="mx-auto mb-2 h-8 w-8 opacity-50"/><p className="text-xs font-semibold">NO SOUND EFFECTS FOUND</p><p className="mt-1 text-[10px]">Upload MP3 files to create your trigger pads.</p></div>}
+      {!loading&&visible.length===0&&<div className="col-span-3 rounded-xl border border-dashed border-white/10 py-9 text-center text-white/35"><Music2 className="mx-auto mb-2 h-8 w-8 opacity-50"/><p className="text-xs font-semibold">NO SOUND EFFECTS FOUND</p><p className="mt-1 text-[10px]">Choose an MP3 or other supported audio file on this PC.</p></div>}
       {visible.map((track,index)=>{const Icon=categoryIcon(track.category);const active=playingId===track.id;return <div key={track.id} className={`sd-card rounded-xl border bg-gradient-to-br p-2.5 ${accents[track.category]} ${active?'active':''}`}>
         <button type="button" onClick={()=>void play(track)} aria-label={active?`Stop ${track.name}`:`Play ${track.name}`} className="absolute inset-0 z-0"/>
         <div className="relative z-[1] pointer-events-none flex items-start justify-between gap-1"><div className="flex h-8 w-8 items-center justify-center rounded-xl border border-current/30 bg-black/30 shadow-inner"><Icon className="h-4 w-4"/></div><span className="rounded-md border border-white/10 bg-black/35 px-1 py-1 text-[7px] font-black tracking-wider">{String(index+1).padStart(2,'0')}</span></div>
-        <div className="relative z-[1] pointer-events-none mt-2 min-w-0"><div className="min-h-[2.2em] break-words text-[10px] font-black leading-[1.1rem] tracking-wide text-white line-clamp-2">{track.name}</div><div className="mt-1 flex items-center justify-between gap-1"><span className="truncate text-[7px] font-black uppercase tracking-[.12em] opacity-75">{track.category}</span><span className="text-[8px] tabular-nums text-white/55">{durations[track.id]||'MP3'}</span></div></div>
-        <div className="relative z-[1] mt-2 flex items-center justify-between gap-1"><span className={`pointer-events-none text-[7px] font-black tracking-wider ${active?'text-lime-200':'text-white/35'}`}>{active?'● LIVE':'▶ PLAY'}</span><div className="sd-card-wave pointer-events-none flex h-4 items-center gap-[2px] text-current/60">{Array.from({length:7},(_,i)=><i key={i} style={{['--bar-height']:`${4+(i*3)%8}px`} as React.CSSProperties}/>)}</div><div className="relative z-[2] flex items-center gap-0"><button type="button" onClick={()=>void updateTrack(track,{favorite:!track.favorite})} title="Favourite" className={`rounded p-1 hover:bg-black/25 ${track.favorite?'text-amber-300':'text-white/35'}`}><Bookmark className="h-3 w-3" fill={track.favorite?'currentColor':'none'}/></button><button type="button" onClick={()=>void renameTrack(track)} title="Rename" className="rounded p-1 text-white/40 hover:bg-black/25 hover:text-white"><Pencil className="h-3 w-3"/></button><button type="button" onClick={()=>void deleteOne(track)} title="Delete" className="rounded p-1 text-white/40 hover:bg-black/25 hover:text-rose-300"><Trash2 className="h-3 w-3"/></button></div></div>
+        <div className="relative z-[1] pointer-events-none mt-2 min-w-0"><div className="min-h-[2.2em] break-words text-[10px] font-black leading-[1.1rem] tracking-wide text-white line-clamp-2">{track.name}</div><div className="mt-1 flex items-center justify-between gap-1"><span className="truncate text-[7px] font-black uppercase tracking-[.12em] opacity-75">{track.category}</span><span className="text-[8px] tabular-nums text-white/55">{durations[track.id]||(track.extension||'mp3').toUpperCase()}</span></div></div>
+        <div className="relative z-[1] mt-2 flex items-center justify-between gap-1"><span className={`pointer-events-none text-[7px] font-black tracking-wider ${active?'text-lime-200':'text-white/35'}`}>{active?'● LIVE':'▶ PLAY'}</span><div className="relative z-[2] flex items-center gap-0"><button type="button" aria-label={'Download song '+track.name} title="Download song" onClick={()=>downloadSong(track)} className="p-1 text-lime-200"><Download className="h-3 w-3"/></button><button type="button" onClick={()=>void updateTrack(track,{favorite:!track.favorite})} title="Favourite" className={`rounded p-1 hover:bg-black/25 ${track.favorite?'text-amber-300':'text-white/35'}`}><Bookmark className="h-3 w-3" fill={track.favorite?'currentColor':'none'}/></button><button type="button" onClick={()=>void renameTrack(track)} title="Rename" className="rounded p-1 text-white/40 hover:bg-black/25 hover:text-white"><Pencil className="h-3 w-3"/></button><button type="button" onClick={()=>void deleteOne(track)} title="Delete" className="rounded p-1 text-white/40 hover:bg-black/25 hover:text-rose-300"><Trash2 className="h-3 w-3"/></button></div></div>
         {active&&<div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-lime-300/20"><div className="h-full w-full origin-left animate-pulse bg-lime-300"/></div>}
       </div>})}
     </div>
-    {error&&<div role="alert" className="mt-3 rounded-lg border border-red-400/20 bg-red-500/10 p-2 text-xs text-red-200">{error}<button type="button" onClick={()=>setError('')} className="float-right"><X className="h-3 w-3"/></button></div>}
     <p className="mt-3 border-t border-white/[.07] pt-3 text-[9px] leading-relaxed text-white/30">LOCAL AUDIO OUTPUT · STORED IN THIS BROWSER ONLY · NOT SENT TO PUBLIC VIEWERS. Click a playing pad again to stop. Selecting another pad replaces the current effect. Press Esc to stop.</p>
   </aside>;
 };
